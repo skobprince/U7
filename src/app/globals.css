@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/* U7 design tokens. Green and gold are inspired by the Ghana flag. */
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-brand-50: #ecfdf3;
+  --color-brand-100: #d1fae1;
+  --color-brand-200: #a6f2c6;
+  --color-brand-600: #00804b;
+  --color-brand-700: #006b3f;
+  --color-brand-800: #05552f;
+  --color-brand-900: #063f25;
+
+  --color-gold-100: #fff6cc;
+  --color-gold-300: #ffe066;
+  --color-gold-400: #fcd116;
+  --color-gold-600: #b38900;
+
+  --color-ink: #17211b;
+  --color-muted: #5b6760;
+  --color-line: #e3e8e4;
+  --color-canvas: #f6f8f6;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 3px solid var(--color-gold-400);
+  outline-offset: 2px;
+}
+
+/* Hide horizontal scrollbar on the category strip but keep it scrollable. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

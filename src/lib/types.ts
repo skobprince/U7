@@ -1,0 +1,115 @@
+// Shared domain types for U7. Database rows are mapped into these shapes
+// in src/lib/data so the UI never depends on raw column names.
+
+export type CategorySlug =
+  | "clothing-shoes-bags"
+  | "appliances"
+  | "phones-electronics"
+  | "books-school-supplies"
+  | "beauty-personal-care"
+  | "food-groceries";
+
+export type VerificationStatus = "unverified" | "pending" | "verified" | "rejected";
+export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
+export type DeliveryPreference = "delivery" | "pickup";
+export type PaymentMethod = "mobile_money" | "cash_on_delivery" | "pay_on_pickup";
+export type OrderStatus = "new" | "confirmed" | "completed" | "cancelled";
+export type UserRole = "customer" | "seller" | "admin";
+
+export type Category = {
+  slug: CategorySlug;
+  name: string;
+  description: string;
+};
+
+export type Seller = {
+  id: string;
+  businessName: string;
+  description: string;
+  phone: string;
+  whatsapp: string | null;
+  email: string | null;
+  region: string;
+  city: string;
+  area: string | null;
+  verificationStatus: VerificationStatus;
+  verificationNote: string | null;
+  createdAt: string;
+};
+
+/** The seller details shown next to a product. */
+export type SellerSummary = Pick<
+  Seller,
+  "id" | "businessName" | "phone" | "whatsapp" | "region" | "city" | "area" | "verificationStatus"
+>;
+
+export type Product = {
+  id: string;
+  sellerId: string;
+  name: string;
+  description: string;
+  price: number;
+  categorySlug: CategorySlug;
+  images: string[];
+  stockStatus: StockStatus;
+  offersDelivery: boolean;
+  deliveryFee: number | null;
+  deliveryAreas: string | null;
+  deliveryTime: string | null;
+  offersPickup: boolean;
+  pickupLocation: string | null;
+  isFeatured: boolean;
+  isHidden: boolean;
+  hiddenReason: string | null;
+  createdAt: string;
+};
+
+export type ProductWithSeller = Product & { seller: SellerSummary };
+
+export type OrderItem = {
+  productId: string | null;
+  productName: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+};
+
+export type Order = {
+  id: string;
+  reference: string;
+  sellerId: string;
+  sellerName: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryLocation: string;
+  deliveryPreference: DeliveryPreference;
+  paymentMethod: PaymentMethod;
+  notes: string | null;
+  subtotal: number;
+  deliveryFee: number | null;
+  total: number;
+  status: OrderStatus;
+  createdAt: string;
+  items: OrderItem[];
+};
+
+/** What the customer sees right after placing an order (one per seller). */
+export type PlacedOrder = {
+  reference: string;
+  sellerId: string;
+  sellerName: string;
+  sellerPhone: string;
+  subtotal: number;
+  deliveryFee: number | null;
+  total: number;
+};
+
+export type ProductSort = "newest" | "price_asc" | "price_desc";
+
+export type ProductFilters = {
+  query?: string;
+  category?: CategorySlug;
+  region?: string;
+  verifiedOnly?: boolean;
+  sort?: ProductSort;
+};

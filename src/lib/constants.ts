@@ -1,0 +1,125 @@
+import type {
+  Category,
+  CategorySlug,
+  DeliveryPreference,
+  OrderStatus,
+  PaymentMethod,
+  StockStatus,
+  VerificationStatus,
+} from "./types";
+
+export const SITE_NAME = "U7";
+export const SITE_TAGLINE = "Shop from trusted Ghanaian businesses";
+export const SUPPORT_PHONE = "+233 30 000 0000";
+export const SUPPORT_EMAIL = "help@u7.example";
+
+export const CATEGORIES: Category[] = [
+  {
+    slug: "clothing-shoes-bags",
+    name: "Clothing, shoes and bags",
+    description: "Kente, ankara, sneakers, sandals and bags",
+  },
+  {
+    slug: "appliances",
+    name: "Appliances",
+    description: "Fridges, blenders, fans and kitchen items",
+  },
+  {
+    slug: "phones-electronics",
+    name: "Phones and electronics",
+    description: "Phones, laptops, chargers and speakers",
+  },
+  {
+    slug: "books-school-supplies",
+    name: "Books and school supplies",
+    description: "Textbooks, exercise books and school bags",
+  },
+  {
+    slug: "beauty-personal-care",
+    name: "Beauty and personal care",
+    description: "Shea butter, black soap, hair and skin care",
+  },
+  {
+    slug: "food-groceries",
+    name: "Food and groceries",
+    description: "Shito, gari, spices and local favourites",
+  },
+];
+
+export const CATEGORY_SLUGS = CATEGORIES.map((c) => c.slug);
+
+export function getCategory(slug: string | null | undefined): Category | undefined {
+  return CATEGORIES.find((c) => c.slug === slug);
+}
+
+export function isCategorySlug(value: unknown): value is CategorySlug {
+  return typeof value === "string" && (CATEGORY_SLUGS as string[]).includes(value);
+}
+
+export const GHANA_REGIONS = [
+  "Ahafo",
+  "Ashanti",
+  "Bono",
+  "Bono East",
+  "Central",
+  "Eastern",
+  "Greater Accra",
+  "North East",
+  "Northern",
+  "Oti",
+  "Savannah",
+  "Upper East",
+  "Upper West",
+  "Volta",
+  "Western",
+  "Western North",
+] as const;
+
+export const STOCK_LABELS: Record<StockStatus, string> = {
+  in_stock: "In stock",
+  low_stock: "Only a few left",
+  out_of_stock: "Out of stock",
+};
+
+export const VERIFICATION_LABELS: Record<VerificationStatus, string> = {
+  verified: "Verified seller",
+  pending: "Verification pending",
+  unverified: "Not yet verified",
+  rejected: "Not verified",
+};
+
+export const DELIVERY_PREFERENCE_LABELS: Record<DeliveryPreference, string> = {
+  delivery: "Deliver to me",
+  pickup: "I will pick it up",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  mobile_money: "Mobile Money",
+  cash_on_delivery: "Cash on delivery",
+  pay_on_pickup: "Pay at pickup",
+};
+
+export const PAYMENT_METHOD_HELP: Record<PaymentMethod, string> = {
+  mobile_money:
+    "The seller will call you with their MoMo number. Pay only after you confirm the order with them.",
+  cash_on_delivery: "Pay the rider in cash when your order arrives.",
+  pay_on_pickup: "Pay the seller when you collect your order.",
+};
+
+/** Which payment methods make sense for each delivery preference. */
+export const PAYMENT_METHODS_FOR: Record<DeliveryPreference, PaymentMethod[]> = {
+  delivery: ["mobile_money", "cash_on_delivery"],
+  pickup: ["mobile_money", "pay_on_pickup"],
+};
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  new: "New",
+  confirmed: "Confirmed",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+export const MAX_PRODUCT_IMAGES = 5;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_CART_QUANTITY = 20;
+export const PRODUCT_IMAGE_BUCKET = "product-images";

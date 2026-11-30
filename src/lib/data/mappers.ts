@@ -1,0 +1,110 @@
+// Convert database rows (snake_case) into app types (camelCase).
+import type {
+  CategorySlug,
+  Order,
+  OrderItem,
+  Product,
+  ProductWithSeller,
+  Seller,
+  SellerSummary,
+} from "../types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows come from an untyped client */
+type Row = Record<string, any>;
+
+const num = (v: unknown): number => (typeof v === "number" ? v : Number(v));
+const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : num(v));
+
+export const SELLER_SUMMARY_COLUMNS =
+  "id, business_name, phone, whatsapp, region, city, area, verification_status";
+
+export function toSeller(row: Row): Seller {
+  return {
+    id: row.id,
+    businessName: row.business_name,
+    description: row.description ?? "",
+    phone: row.phone,
+    whatsapp: row.whatsapp,
+    email: row.email,
+    region: row.region,
+    city: row.city,
+    area: row.area,
+    verificationStatus: row.verification_status,
+    verificationNote: row.verification_note ?? null,
+    createdAt: row.created_at,
+  };
+}
+
+export function toSellerSummary(row: Row): SellerSummary {
+  return {
+    id: row.id,
+    businessName: row.business_name,
+    phone: row.phone,
+    whatsapp: row.whatsapp,
+    region: row.region,
+    city: row.city,
+    area: row.area,
+    verificationStatus: row.verification_status,
+  };
+}
+
+export function toProduct(row: Row): Product {
+  return {
+    id: row.id,
+    sellerId: row.seller_id,
+    name: row.name,
+    description: row.description ?? "",
+    price: num(row.price),
+    categorySlug: row.category_slug as CategorySlug,
+    images: row.images ?? [],
+    stockStatus: row.stock_status,
+    offersDelivery: row.offers_delivery,
+    deliveryFee: numOrNull(row.delivery_fee),
+    deliveryAreas: row.delivery_areas,
+    deliveryTime: row.delivery_time,
+    offersPickup: row.offers_pickup,
+    pickupLocation: row.pickup_location,
+    isFeatured: row.is_featured,
+    isHidden: row.is_hidden,
+    hiddenReason: row.hidden_reason,
+    createdAt: row.created_at,
+  };
+}
+
+export function toProductWithSeller(row: Row): ProductWithSeller {
+  return { ...toProduct(row), seller: toSellerSummary(row.seller) };
+}
+
+function toOrderItem(row: Row): OrderItem {
+  return {
+    productId: row.product_id,
+    productName: row.product_name,
+    unitPrice: num(row.unit_price),
+    quantity: row.quantity,
+    lineTotal: num(row.line_total),
+  };
+}
+
+export const ORDER_COLUMNS =
+  "*, seller:sellers(business_name), items:order_items(product_id, product_name, unit_price, quantity, line_total)";
+
+export function toOrder(row: Row): Order {
+  return {
+    id: row.id,
+    reference: row.reference,
+    sellerId: row.seller_id,
+    sellerName: row.seller?.business_name ?? "",
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    deliveryLocation: row.delivery_location,
+    deliveryPreference: row.delivery_preference,
+    paymentMethod: row.payment_method,
+    notes: row.notes,
+    subtotal: num(row.subtotal),
+    deliveryFee: numOrNull(row.delivery_fee),
+    total: num(row.total),
+    status: row.status,
+    createdAt: row.created_at,
+    items: (row.items ?? []).map(toOrderItem),
+  };
+}
