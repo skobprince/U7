@@ -40,7 +40,7 @@ pickup, and arrange payment directly with the seller.
 
 ## Run it locally in demo mode (no database)
 
-You need Node.js 22.18 or newer.
+You need Node.js 20.9 or newer. (Only `npm run db:seed` needs Node.js 22.18 or newer.)
 
 ```bash
 npm install
