@@ -86,6 +86,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 
 1. `20261130000000_init_u7.sql`: tables, Row Level Security policies, grants, categories, and the ordering and admin functions
 2. `20261130000100_storage.sql`: the public `product-images` bucket and upload rules
+3. `20261201000000_harden_updated_at.sql`: a small security fix flagged by Supabase's security advisor
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):
