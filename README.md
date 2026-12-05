@@ -37,6 +37,7 @@ pickup, and arrange payment directly with the seller.
 - [Next.js 16](https://nextjs.org) (App Router, Server Actions), React 19, TypeScript
 - Tailwind CSS 4
 - [Supabase](https://supabase.com): Postgres, Auth, Storage and Row Level Security
+- Hosted on [Cloudflare Workers](https://workers.cloudflare.com) with the OpenNext adapter: https://u7.skobprince.workers.dev
 
 ## Run it locally in demo mode (no database)
 
