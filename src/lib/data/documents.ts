@@ -8,6 +8,11 @@ import type { SellerDocument, SellerDocumentType } from "../types";
 
 const LINK_SECONDS = 600;
 
+/** True when the seller_documents migration has not been run yet. */
+function isMissingTable(error: { code?: string } | null) {
+  return error?.code === "PGRST205" || error?.code === "42P01";
+}
+
 type DocumentRow = {
   id: string;
   seller_id: string;
@@ -51,6 +56,7 @@ export async function listSellerDocuments(sellerIds: string[]): Promise<SellerDo
     .select("id, seller_id, doc_type, file_path, file_name, mime_type, size_bytes, created_at")
     .in("seller_id", sellerIds)
     .order("created_at", { ascending: true });
+  if (isMissingTable(error)) return [];
   if (error) throw new Error(`Could not load documents: ${error.message}`);
   return withSignedLinks((data ?? []) as DocumentRow[]);
 }
@@ -62,6 +68,7 @@ export async function hasRegistrationDocument(sellerId: string): Promise<boolean
     .select("id", { count: "exact", head: true })
     .eq("seller_id", sellerId)
     .eq("doc_type", "business_registration");
+  if (isMissingTable(error)) return false;
   if (error) throw new Error(`Could not check documents: ${error.message}`);
   return (count ?? 0) > 0;
 }
