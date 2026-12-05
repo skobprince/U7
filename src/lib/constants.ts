@@ -4,6 +4,7 @@ import type {
   DeliveryPreference,
   OrderStatus,
   PaymentMethod,
+  SellerDocumentType,
   StockStatus,
   VerificationStatus,
 } from "./types";
@@ -123,3 +124,27 @@ export const MAX_PRODUCT_IMAGES = 5;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_CART_QUANTITY = 20;
 export const PRODUCT_IMAGE_BUCKET = "product-images";
+
+export const SELLER_DOCUMENT_BUCKET = "seller-documents";
+export const MAX_SELLER_DOCUMENTS = 10;
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+export const DOCUMENT_MIME_TYPES: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+export const SELLER_DOCUMENT_LABELS: Record<SellerDocumentType, string> = {
+  business_registration: "Business registration certificate",
+  tin_certificate: "TIN certificate",
+  owner_id: "Owner's Ghana Card or ID",
+  other: "Other document",
+};
+
+export const SELLER_DOCUMENT_HELP: Record<SellerDocumentType, string> = {
+  business_registration: "From the Office of the Registrar of Companies (ORC), e.g. Certificate of Registration or Incorporation",
+  tin_certificate: "Your Taxpayer Identification Number certificate from GRA",
+  owner_id: "Ghana Card, passport or voter ID of the business owner",
+  other: "For example a trading licence or FDA permit",
+};

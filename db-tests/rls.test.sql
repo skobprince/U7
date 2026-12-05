@@ -48,7 +48,18 @@ select pg_temp.expect_fail($$update products set is_hidden=false$$, 'seller unhi
 select pg_temp.expect_count($$select 1 from (select 1) z where false$$, 0, 'noop');
 do $$ declare n int; begin update products set price=1 where seller_id='a0000000-0000-4000-8000-000000000001'; get diagnostics n = row_count; if n<>0 then raise exception 'FAIL updated other sellers products'; end if; raise notice 'OK cannot update other sellers products'; end $$;
 do $$ declare n int; begin delete from products where seller_id='a0000000-0000-4000-8000-000000000001'; get diagnostics n = row_count; if n<>0 then raise exception 'FAIL deleted other sellers products'; end if; raise notice 'OK cannot delete other sellers products'; end $$;
+-- business documents
+select pg_temp.expect_fail($$select request_seller_verification()$$, 'verification without registration document');
+select pg_temp.expect_fail($$insert into seller_documents (seller_id,doc_type,file_path,file_name,mime_type,size_bytes) values (my_seller_id(),'business_registration','22222222-2222-4222-8222-222222222222/missing.pdf','reg.pdf','application/pdf',1000)$$, 'document row without uploaded file');
+insert into storage.objects (bucket_id, name) values ('seller-documents', '22222222-2222-4222-8222-222222222222/reg.pdf');
+select pg_temp.expect_fail($$insert into storage.objects (bucket_id, name) values ('seller-documents', '33333333-3333-4333-8333-333333333333/x.pdf')$$, 'upload document into other user folder');
+insert into seller_documents (seller_id,doc_type,file_path,file_name,mime_type,size_bytes) values (my_seller_id(),'business_registration','22222222-2222-4222-8222-222222222222/reg.pdf','reg.pdf','application/pdf',1000);
+select pg_temp.expect_fail($$insert into seller_documents (seller_id,doc_type,file_path,file_name,mime_type,size_bytes) values ('a0000000-0000-4000-8000-000000000001','other','22222222-2222-4222-8222-222222222222/reg.pdf','x.pdf','application/pdf',1000)$$, 'document for another seller');
+select pg_temp.expect_fail($$insert into seller_documents (seller_id,doc_type,file_path,file_name,mime_type,size_bytes) values (my_seller_id(),'other','22222222-2222-4222-8222-222222222222/reg.pdf','x.exe','application/x-msdownload',1000)$$, 'document with bad file type');
+select pg_temp.expect_count($$select * from seller_documents$$, 1, 'seller sees own document');
 select request_seller_verification();
+do $$ declare n int; begin delete from seller_documents; get diagnostics n = row_count; if n<>0 then raise exception 'FAIL deleted document while pending'; end if; raise notice 'OK cannot delete documents while review is pending'; end $$;
+do $$ declare n int; begin delete from storage.objects where bucket_id='seller-documents'; get diagnostics n = row_count; if n<>0 then raise exception 'FAIL deleted document file while pending'; end if; raise notice 'OK cannot delete document files while review is pending'; end $$;
 select pg_temp.expect_count($$select * from sellers where user_id=auth.uid() and verification_status='pending'$$, 1, 'verification pending');
 select pg_temp.expect_fail($$select admin_review_seller(my_seller_id(), true)$$, 'seller admin review self');
 select pg_temp.expect_fail($$select admin_set_product_hidden('b0000000-0000-4000-8000-000000000001', true)$$, 'seller hide product');
@@ -75,6 +86,8 @@ reset role;
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
 select pg_temp.expect_count($$select * from orders$$, 0, 'unrelated user sees no orders');
 select pg_temp.expect_count($$select * from profiles$$, 1, 'user sees only own profile');
+select pg_temp.expect_count($$select * from seller_documents$$, 0, 'other user cannot see seller documents');
+select pg_temp.expect_count($$select * from storage.objects where bucket_id='seller-documents'$$, 0, 'other user cannot see document files');
 reset role;
 
 -- ===== admin
@@ -83,10 +96,13 @@ select admin_review_seller((select id from sellers where business_name='Kofi Sho
 select admin_set_product_hidden('b0000000-0000-4000-8000-000000000001', true, 'Photo does not match');
 select pg_temp.expect_count($$select * from orders$$, 4, 'admin sees all orders');
 select pg_temp.expect_count($$select * from products$$, 26, 'admin sees hidden product');
+select pg_temp.expect_count($$select * from seller_documents$$, 1, 'admin sees seller documents');
+select pg_temp.expect_count($$select * from storage.objects where bucket_id='seller-documents'$$, 1, 'admin can read document files');
 reset role;
 
 reset request.jwt.claim.sub; set role anon;
 select pg_temp.expect_count($$select * from products$$, 25, 'anon cannot see hidden product');
+select pg_temp.expect_fail($$select * from seller_documents$$, 'anon read seller documents');
 reset role;
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 select pg_temp.expect_count($$select * from sellers where user_id=auth.uid() and verification_status='verified'$$, 1, 'seller now verified');

@@ -7,9 +7,11 @@ import { Container, EmptyState, Notice, PageHeader, cn } from "@/components/ui";
 import { VerificationBadge } from "@/components/verification-badge";
 import { requireAdmin } from "@/lib/auth";
 import { listProductsForReview, listSellersForReview } from "@/lib/data/admin";
+import { listSellerDocuments } from "@/lib/data/documents";
 import { formatCedis, formatDate, formatPhone, sellerLocation } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import type { Seller } from "@/lib/types";
+import { SELLER_DOCUMENT_LABELS } from "@/lib/constants";
+import type { Seller, SellerDocument } from "@/lib/types";
 import { reviewSellerAction, setProductHiddenAction } from "./actions";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
@@ -60,6 +62,8 @@ async function SellersTab() {
   const sellers = await listSellersForReview();
   const pending = sellers.filter((s) => s.verificationStatus === "pending");
   const others = sellers.filter((s) => s.verificationStatus !== "pending");
+  const documents = await listSellerDocuments(sellers.map((s) => s.id));
+  const docsFor = (sellerId: string) => documents.filter((d) => d.sellerId === sellerId);
 
   return (
     <div className="space-y-8">
@@ -72,7 +76,7 @@ async function SellersTab() {
         ) : (
           <ul className="space-y-3">
             {pending.map((seller) => (
-              <SellerReviewCard key={seller.id} seller={seller} />
+              <SellerReviewCard key={seller.id} seller={seller} documents={docsFor(seller.id)} />
             ))}
           </ul>
         )}
@@ -84,7 +88,7 @@ async function SellersTab() {
         </h2>
         <ul className="space-y-3">
           {others.map((seller) => (
-            <SellerReviewCard key={seller.id} seller={seller} />
+            <SellerReviewCard key={seller.id} seller={seller} documents={docsFor(seller.id)} />
           ))}
         </ul>
       </section>
@@ -92,7 +96,7 @@ async function SellersTab() {
   );
 }
 
-function SellerReviewCard({ seller }: { seller: Seller }) {
+function SellerReviewCard({ seller, documents }: { seller: Seller; documents: SellerDocument[] }) {
   return (
     <li className="space-y-3 rounded-2xl border border-line bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -110,6 +114,37 @@ function SellerReviewCard({ seller }: { seller: Seller }) {
         <VerificationBadge status={seller.verificationStatus} />
       </div>
       {seller.description ? <p className="text-sm text-ink/90">{seller.description}</p> : null}
+      <div className="space-y-1">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Business documents</p>
+        {documents.length === 0 ? (
+          <p className="text-sm text-muted">No documents uploaded.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {documents.map((doc) => (
+              <li key={doc.id}>
+                {doc.url ? (
+                  <a
+                    href={doc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center rounded-lg border border-line px-3 py-1.5 text-sm text-brand-800 hover:bg-brand-50"
+                    title={doc.fileName}
+                  >
+                    {SELLER_DOCUMENT_LABELS[doc.docType]}
+                  </a>
+                ) : (
+                  <span className="inline-flex rounded-lg border border-line px-3 py-1.5 text-sm text-muted">
+                    {SELLER_DOCUMENT_LABELS[doc.docType]} (link unavailable)
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {documents.length > 0 ? (
+          <p className="text-xs text-muted">Links expire after 10 minutes. Reload the page for new links.</p>
+        ) : null}
+      </div>
       {seller.verificationNote ? (
         <p className="text-sm text-muted">Last note: {seller.verificationNote}</p>
       ) : null}

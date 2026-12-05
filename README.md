@@ -24,11 +24,12 @@ pickup, and arrange payment directly with the seller.
 - Sign up and sign in (email and password)
 - Seller profile: business name, description, phone, WhatsApp, email, region, town and area
 - Add, edit and remove listings: name, description, price in GH₵, category, up to 5 photos, stock status, delivery and pickup details
-- Ask U7 to verify the business (the badge appears only after an admin approves)
+- Upload business documents (registration certificate, TIN, owner's ID; PDF or photo, private)
+- Ask U7 to verify the business once a registration document is uploaded (the badge appears only after an admin approves)
 - See incoming order requests and update their status
 
 **Admins**
-- Review sellers: approve, reject (with a note) or remove a verified badge
+- Review sellers and open their business documents: approve, reject (with a note) or remove a verified badge
 - Hide a listing (with a reason the seller can see) or show it again
 - Admin pages return "not found" to everyone else, and the database rejects admin actions from non-admins
 
@@ -88,6 +89,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 1. `20261130000000_init_u7.sql`: tables, Row Level Security policies, grants, categories, and the ordering and admin functions
 2. `20261130000100_storage.sql`: the public `product-images` bucket and upload rules
 3. `20261201000000_harden_updated_at.sql`: a small security fix flagged by Supabase's security advisor
+4. `20261205000000_seller_documents.sql`: private business documents for seller verification (table, private `seller-documents` bucket, and the rule that a business registration document is needed before asking for verification)
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):
@@ -208,6 +210,7 @@ binding (`IMAGES`).
 - **Orders** are created only through the `place_order()` database function. It takes prices, delivery fees and stock from the database (never from the browser), checks the Ghana phone number and delivery/payment choices, and creates one order per seller.
 - **Admin actions** (`admin_review_seller`, `admin_set_product_hidden`) check `is_admin()` inside the database. The app also checks in each page and Server Action.
 - **Photos** upload to Supabase Storage. Users can write only to their own folder (`product-images/<user id>/`), and the app accepts only photo links from that folder.
+- **Business documents** are in a private bucket. Only the seller who uploaded them and admins can read them, through links that expire after 10 minutes. They cannot be deleted while a review is pending or after approval.
 - `db-tests/rls.test.sql` checks these rules as an anonymous visitor, a customer, two sellers and an admin.
 
 ## Project structure

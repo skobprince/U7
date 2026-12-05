@@ -3,11 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireViewer, type Viewer } from "@/lib/auth";
-import { PRODUCT_IMAGE_BUCKET } from "@/lib/constants";
+import {
+  DOCUMENT_MIME_TYPES,
+  MAX_DOCUMENT_BYTES,
+  PRODUCT_IMAGE_BUCKET,
+  SELLER_DOCUMENT_BUCKET,
+  SELLER_DOCUMENT_LABELS,
+} from "@/lib/constants";
 import { valuesFrom, type FormState } from "@/lib/form-state";
 import { SUPABASE_URL } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
-import type { OrderStatus } from "@/lib/types";
+import type { OrderStatus, SellerDocumentType } from "@/lib/types";
 import {
   UUID_PATTERN,
   formToObject,
@@ -72,9 +78,96 @@ export async function requestVerificationAction() {
   await requireSeller();
   const supabase = await createClient();
   const { error } = await supabase.rpc("request_seller_verification");
-  if (error) redirect("/seller?error=verification");
+  if (error) {
+    redirect(error.message.includes("registration") ? "/seller?error=documents" : "/seller?error=verification");
+  }
   revalidatePath("/seller");
   redirect("/seller?saved=verification");
+}
+
+// ---------------------------------------------------------------------------
+// Business documents (private, for verification)
+// ---------------------------------------------------------------------------
+export type AddDocumentResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Records a document the seller has just uploaded to their own folder in the
+ * private `seller-documents` bucket. The database also checks that the file
+ * exists in that folder.
+ */
+export async function addSellerDocumentAction(input: {
+  docType: string;
+  path: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}): Promise<AddDocumentResult> {
+  const viewer = await requireViewer("/seller/profile");
+  if (!viewer.seller) return { ok: false, message: "Save your seller profile first." };
+
+  const docType = input.docType as SellerDocumentType;
+  const ext = DOCUMENT_MIME_TYPES[input.mimeType];
+  const pathPattern = new RegExp(`^${viewer.userId}/[0-9a-f-]{36}\\.(pdf|jpg|png|webp)$`);
+  const fileName = String(input.fileName ?? "")
+    .replace(/[\u0000-\u001f\\/]/g, "")
+    .trim()
+    .slice(0, 200);
+  if (
+    !(docType in SELLER_DOCUMENT_LABELS) ||
+    !ext ||
+    !pathPattern.test(input.path) ||
+    !input.path.endsWith(`.${ext}`) ||
+    !Number.isInteger(input.size) ||
+    input.size <= 0 ||
+    input.size > MAX_DOCUMENT_BYTES
+  ) {
+    return { ok: false, message: "This file could not be added. Please try again." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("seller_documents").insert({
+    seller_id: viewer.seller.id,
+    doc_type: docType,
+    file_path: input.path,
+    file_name: fileName || `document.${ext}`,
+    mime_type: input.mimeType,
+    size_bytes: input.size,
+  });
+  if (error) {
+    console.error("add seller document failed", error);
+    await supabase.storage.from(SELLER_DOCUMENT_BUCKET).remove([input.path]);
+    return {
+      ok: false,
+      message: error.message.includes("up to 10")
+        ? "You can upload up to 10 documents. Remove one first."
+        : "This file could not be saved. Please try again.",
+    };
+  }
+
+  revalidatePath("/seller/profile");
+  revalidatePath("/seller");
+  return { ok: true };
+}
+
+export async function deleteSellerDocumentAction(formData: FormData) {
+  const viewer = await requireSeller();
+  const documentId = String(formData.get("documentId") ?? "");
+  if (!UUID_PATTERN.test(documentId)) redirect("/seller/profile?error=document#documents");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("seller_documents")
+    .delete()
+    .eq("id", documentId)
+    .eq("seller_id", viewer.seller.id)
+    .select("file_path");
+  if (error || !data?.length) redirect("/seller/profile?error=document#documents");
+
+  await supabase.storage.from(SELLER_DOCUMENT_BUCKET).remove([data[0].file_path as string]);
+
+  revalidatePath("/seller/profile");
+  revalidatePath("/seller");
+  redirect("/seller/profile?saved=document-removed#documents");
 }
 
 // ---------------------------------------------------------------------------

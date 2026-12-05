@@ -11,6 +11,7 @@ import { VerificationBadge } from "@/components/verification-badge";
 import { requireViewer } from "@/lib/auth";
 import { ORDER_STATUS_LABELS, STOCK_LABELS } from "@/lib/constants";
 import { listMySellerProducts, listOrdersForSeller } from "@/lib/data/account";
+import { hasRegistrationDocument } from "@/lib/data/documents";
 import { formatCedis, formatPhone, sellerLocation, telLink } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { OrderStatus } from "@/lib/types";
@@ -20,7 +21,7 @@ import { DeleteProductButton } from "./delete-product-button";
 export const metadata: Metadata = { title: "Seller dashboard" };
 
 const SAVED_MESSAGES: Record<string, string> = {
-  new: "Your seller profile is ready. Add your first product below.",
+  new: "Your seller profile is ready. Add your first product below, and upload your business registration document to get verified.",
   profile: "Your profile has been saved.",
   product: "Your listing has been updated.",
   "new-product": "Your listing is now live on U7.",
@@ -33,6 +34,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   verification: "We could not send your verification request. Please try again.",
   delete: "We could not remove that listing. Please try again.",
   order: "We could not update that order. Please try again.",
+  documents: "Upload your business registration document before asking for verification.",
 };
 
 export default async function SellerDashboardPage({ searchParams }: PageProps<"/seller">) {
@@ -45,9 +47,10 @@ export default async function SellerDashboardPage({ searchParams }: PageProps<"/
   const saved = typeof params.saved === "string" ? SAVED_MESSAGES[params.saved] : undefined;
   const failed = typeof params.error === "string" ? ERROR_MESSAGES[params.error] : undefined;
 
-  const [products, orders] = await Promise.all([
+  const [products, orders, hasRegistration] = await Promise.all([
     listMySellerProducts(seller.id),
     listOrdersForSeller(seller.id),
+    hasRegistrationDocument(seller.id),
   ]);
   const newOrders = orders.filter((o) => o.status === "new").length;
 
@@ -95,18 +98,36 @@ export default async function SellerDashboardPage({ searchParams }: PageProps<"/
             <>
               <p className="text-sm text-muted">
                 U7 must review your business before a verified badge is shown. Make sure your profile
-                has your correct phone number and location, then ask us to review you.
+                has your correct phone number and location, upload your business registration document,
+                then ask us to review you.
               </p>
               {seller.verificationStatus === "rejected" ? (
                 <Notice tone="warning" title="Your last request was not approved">
                   {seller.verificationNote ?? "Update your profile and ask again, or contact U7 support."}
                 </Notice>
               ) : null}
-              <form action={requestVerificationAction}>
-                <SubmitButton variant="gold" pendingLabel="Sending…">
-                  Ask U7 to verify my business
-                </SubmitButton>
-              </form>
+              {hasRegistration ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <form action={requestVerificationAction}>
+                    <SubmitButton variant="gold" pendingLabel="Sending…">
+                      Ask U7 to verify my business
+                    </SubmitButton>
+                  </form>
+                  <Link href="/seller/profile#documents" className="text-sm text-brand-700 underline">
+                    View my documents
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <Notice tone="warning" title="Business registration document needed">
+                    Upload your business registration certificate (from the Registrar of Companies) so U7 can
+                    check your business.
+                  </Notice>
+                  <ButtonLink href="/seller/profile#documents" variant="gold">
+                    Upload documents
+                  </ButtonLink>
+                </div>
+              )}
             </>
           )}
         </Card>

@@ -113,3 +113,17 @@ export type ProductFilters = {
   verifiedOnly?: boolean;
   sort?: ProductSort;
 };
+
+export type SellerDocumentType = "business_registration" | "tin_certificate" | "owner_id" | "other";
+
+export type SellerDocument = {
+  id: string;
+  sellerId: string;
+  docType: SellerDocumentType;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+  /** Short-lived signed link for viewing. Null if it could not be created. */
+  url: string | null;
+};
