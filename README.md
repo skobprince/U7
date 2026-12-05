@@ -132,6 +132,55 @@ where id = (select id from auth.users where email = 'you@example.com');
 
 Sign out and in again. "Admin" now appears in your account menu, and `/admin` opens.
 
+## Host on Cloudflare Workers
+
+U7 runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/) through the
+[OpenNext Cloudflare adapter](https://opennext.js.org/cloudflare). Supabase stays the database.
+The settings are in `wrangler.jsonc` (Worker name `u7`) and `open-next.config.ts`.
+
+`NEXT_PUBLIC_` values are built into the app, so they must be available **when you build**.
+
+### Option A: deploy from your computer
+
+1. Make sure `.env.local` has your Supabase values (see above).
+2. Log in to Cloudflare (this opens your browser once):
+
+   ```bash
+   npx wrangler login
+   ```
+
+3. Build and deploy:
+
+   ```bash
+   npm run deploy
+   ```
+
+   Wrangler prints your address, e.g. `https://u7.YOUR-SUBDOMAIN.workers.dev`.
+
+To try the Workers version locally first, run `npm run preview` and open http://localhost:8787.
+
+### Option B: deploy automatically from GitHub (Workers Builds)
+
+1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Import a repository** and pick
+   this repository and branch.
+2. Build command: `npx opennextjs-cloudflare build`. Deploy command: `npx opennextjs-cloudflare deploy`.
+3. Under **Build variables**, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   and `NEXT_PUBLIC_SITE_URL` (your Workers or custom domain address).
+
+Every push to the branch then deploys a new version.
+
+### After the first deploy
+
+- In Supabase **Authentication → URL Configuration**, set **Site URL** to your live address and
+  add `https://YOUR-DOMAIN/auth/callback` to **Redirect URLs**. Otherwise sign-up confirmation
+  links point to localhost.
+- To use your own domain, open the Worker in the Cloudflare dashboard and go to **Settings →
+  Domains & Routes → Add → Custom domain**.
+
+Notes: Next.js `proxy.ts` (session refresh) runs on Workers' Node.js compatibility layer, which
+OpenNext marks as experimental. It worked in testing. Image resizing uses the Cloudflare Images
+binding (`IMAGES`).
+
 ## Scripts
 
 | Command | What it does |
@@ -142,6 +191,9 @@ Sign out and in again. "Admin" now appears in your account menu, and `/admin` op
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript check |
 | `npm run check` | Lint and type-check |
+| `npm run preview` | Build for Cloudflare and run it locally in the Workers runtime |
+| `npm run deploy` | Build for Cloudflare and deploy to Workers |
+| `npm run cf-typegen` | Generate types for the Cloudflare bindings |
 | `npm run db:seed` | Regenerate `supabase/seed.sql` from the sample data |
 | `scripts/test-db.sh` | Run the migrations and the Row Level Security tests on a local PostgreSQL server (uses `PGHOST`, `PGPORT`, `PGUSER`) |
 
