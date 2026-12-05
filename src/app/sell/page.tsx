@@ -11,7 +11,10 @@ export const metadata: Metadata = {
 
 const steps = [
   { title: "Create an account", text: "Sign up with your email. It is free." },
-  { title: "Set up your seller profile", text: "Add your business name, phone number and location." },
+  {
+    title: "Set up your seller profile",
+    text: "Add your business name, phone number and location, and upload your business registration certificate.",
+  },
   { title: "List your products", text: "Add photos, a price in cedis, and delivery or pickup details." },
   { title: "Get orders by phone", text: "Customers send order requests. You call them to confirm and arrange payment." },
 ];
@@ -67,8 +70,9 @@ export default async function SellPage() {
           <VerifiedIcon className="text-brand-700" /> Get a verified badge
         </h2>
         <p className="text-muted">
-          Customers trust verified sellers more. After you set up your profile, ask U7 to review your
-          business. We check your details and may call you. Until the review is finished, your
+          Customers trust verified sellers more. After you set up your profile and upload your business
+          registration certificate (from the Registrar of Companies), ask U7 to review your business. We
+          check your details and documents and may call you. Your documents stay private. Until the review is finished, your
           profile shows &ldquo;Not yet verified&rdquo; or &ldquo;Verification pending&rdquo;.
         </p>
       </section>
