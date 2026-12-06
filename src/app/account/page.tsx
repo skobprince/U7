@@ -3,26 +3,41 @@ import Link from "next/link";
 import { CartIcon } from "@/components/icons";
 import { OrderCard } from "@/components/order-card";
 import { SetupRequired } from "@/components/setup-required";
-import { ButtonLink, Card, Container, EmptyState, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, Container, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { requireViewer } from "@/lib/auth";
 import { listMyOrders } from "@/lib/data/account";
 import { formatPhone } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { CustomerOrderActions } from "./order-actions";
 import { ProfileForm } from "./profile-form";
+
+const DONE: Record<string, string> = {
+  received: "Thank you! The seller is being paid.",
+  reported: "Your problem report was sent. The money stays on hold while U7 reviews it.",
+};
+const ERRORS: Record<string, string> = {
+  order: "That did not work. The order may have changed. Please refresh and try again.",
+  reason: "Please describe the problem in 10 to 1000 characters.",
+};
 
 export const metadata: Metadata = { title: "My orders" };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   if (!isSupabaseConfigured()) return <SetupRequired feature="My orders" />;
 
   const viewer = await requireViewer("/account");
   const orders = await listMyOrders(viewer.userId);
+  const params = await searchParams;
+  const done = typeof params.done === "string" ? DONE[params.done] : undefined;
+  const failed = typeof params.error === "string" ? ERRORS[params.error] : undefined;
 
   return (
     <Container className="py-8">
       <PageHeader title="My orders" description={`Signed in as ${viewer.email}`} />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
         <section aria-label="Your orders" className="space-y-3">
+          {done ? <Notice tone="success">{done}</Notice> : null}
+          {failed ? <Notice tone="error">{failed}</Notice> : null}
           {orders.length === 0 ? (
             <EmptyState
               icon={<CartIcon />}
@@ -50,6 +65,7 @@ export default async function AccountPage() {
                     .
                   </p>
                 }
+                actions={<CustomerOrderActions order={order} />}
               />
             ))
           )}

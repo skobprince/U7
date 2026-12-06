@@ -6,13 +6,16 @@ import { SetupRequired } from "@/components/setup-required";
 import { Container, EmptyState, Notice, PageHeader, cn } from "@/components/ui";
 import { VerificationBadge } from "@/components/verification-badge";
 import { requireAdmin } from "@/lib/auth";
-import { listProductsForReview, listSellersForReview } from "@/lib/data/admin";
+import { listEscrowOrders, listProductsForReview, listSellersForReview } from "@/lib/data/admin";
 import { listSellerDocuments } from "@/lib/data/documents";
 import { formatCedis, formatDate, formatPhone, sellerLocation } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { SELLER_DOCUMENT_LABELS } from "@/lib/constants";
 import type { Seller, SellerDocument } from "@/lib/types";
-import { reviewSellerAction, setProductHiddenAction } from "./actions";
+import { OrderCard } from "@/components/order-card";
+import { PAYOUT_STATUS_LABELS } from "@/lib/constants";
+import type { Order } from "@/lib/types";
+import { resolveOrderAction, retryMoneyAction, reviewSellerAction, setProductHiddenAction } from "./actions";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
@@ -21,6 +24,9 @@ const DONE: Record<string, string> = {
   rejected: "Seller marked as not verified.",
   hidden: "Listing hidden from customers.",
   shown: "Listing is visible again.",
+  released: "Money released. The seller is being paid.",
+  refunded: "The customer is being refunded.",
+  retried: "Tried again. Check the status below.",
 };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
@@ -28,7 +34,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
 
   const params = await searchParams;
-  const tab = params.tab === "listings" ? "listings" : "sellers";
+  const tab = params.tab === "listings" ? "listings" : params.tab === "payments" ? "payments" : "sellers";
   const done = typeof params.done === "string" ? DONE[params.done] : undefined;
 
   return (
@@ -38,22 +44,22 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       {params.error ? <Notice tone="error">That action did not work. Please try again.</Notice> : null}
 
       <nav aria-label="Admin sections" className="flex gap-2 border-b border-line">
-        {(["sellers", "listings"] as const).map((t) => (
+        {(["sellers", "listings", "payments"] as const).map((t) => (
           <Link
             key={t}
-            href={t === "sellers" ? "/admin" : "/admin?tab=listings"}
+            href={t === "sellers" ? "/admin" : `/admin?tab=${t}`}
             aria-current={tab === t ? "page" : undefined}
             className={cn(
               "-mb-px border-b-2 px-4 py-2 text-sm font-semibold",
               tab === t ? "border-brand-700 text-brand-800" : "border-transparent text-muted hover:text-ink",
             )}
           >
-            {t === "sellers" ? "Sellers" : "Listings"}
+            {t === "sellers" ? "Sellers" : t === "listings" ? "Listings" : "Payments"}
           </Link>
         ))}
       </nav>
 
-      {tab === "sellers" ? <SellersTab /> : <ListingsTab />}
+      {tab === "sellers" ? <SellersTab /> : tab === "listings" ? <ListingsTab /> : <PaymentsTab />}
     </Container>
   );
 }
@@ -245,5 +251,147 @@ async function ListingsTab() {
         </li>
       ))}
     </ul>
+  );
+}
+
+async function PaymentsTab() {
+  const orders = await listEscrowOrders();
+  const disputed = orders.filter((o) => o.escrowStatus === "disputed");
+  const refunds = orders.filter((o) => o.escrowStatus === "refund_pending" || o.escrowStatus === "refunding");
+  const payouts = orders.filter(
+    (o) => o.escrowStatus === "released" && ["failed", "waiting_for_account", "processing"].includes(o.payoutStatus),
+  );
+  const held = orders.filter((o) => o.escrowStatus === "held");
+  const heldTotal = held.reduce((sum, o) => sum + o.total, 0);
+
+  return (
+    <div className="space-y-8">
+      <p className="rounded-2xl border border-line bg-white p-4 text-sm">
+        U7 is holding <strong>{formatCedis(heldTotal)}</strong> for {held.length} paid{" "}
+        {held.length === 1 ? "order" : "orders"}. Money is released when the customer confirms, or 3 days after
+        the seller marks it delivered.
+      </p>
+
+      <EscrowSection title="Problems reported by customers" empty="No open problem reports." orders={disputed}>
+        {(order) => <ResolveForm order={order} />}
+      </EscrowSection>
+
+      <EscrowSection title="Refunds in progress" empty="No refunds waiting." orders={refunds}>
+        {(order) => (
+          <div className="space-y-2 text-sm">
+            {order.refundError ? <p className="text-red-700">Last error: {order.refundError}</p> : null}
+            {order.escrowStatus === "refund_pending" ? (
+              <RetryForm order={order} kind="refund" label="Try the refund again" />
+            ) : (
+              <p className="text-muted">
+                Sent to Paystack. If this stays here, check the refund in the Paystack dashboard.
+              </p>
+            )}
+          </div>
+        )}
+      </EscrowSection>
+
+      <EscrowSection title="Seller payouts needing attention" empty="All payouts are fine." orders={payouts}>
+        {(order) => (
+          <div className="space-y-2 text-sm">
+            <p>
+              {formatCedis(order.payoutAmount ?? 0)} · {PAYOUT_STATUS_LABELS[order.payoutStatus]}
+            </p>
+            {order.payoutError ? <p className="text-red-700">Last error: {order.payoutError}</p> : null}
+            {order.payoutStatus !== "processing" ? (
+              <RetryForm order={order} kind="payout" label="Try the payout again" />
+            ) : null}
+          </div>
+        )}
+      </EscrowSection>
+
+      <EscrowSection title="Paid orders on hold" empty="No money on hold." orders={held}>
+        {(order) => <ResolveForm order={order} />}
+      </EscrowSection>
+    </div>
+  );
+}
+
+function EscrowSection({
+  title,
+  empty,
+  orders,
+  children,
+}: {
+  title: string;
+  empty: string;
+  orders: Order[];
+  children: (order: Order) => React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-bold">
+        {title} ({orders.length})
+      </h2>
+      {orders.length === 0 ? (
+        <p className="text-sm text-muted">{empty}</p>
+      ) : (
+        <ul className="space-y-3">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <OrderCard
+                order={order}
+                heading={
+                  <>
+                    {order.sellerName} <span className="font-normal text-muted">← {order.customerName}</span>
+                  </>
+                }
+                details={
+                  <p className="text-sm text-muted">
+                    Customer: {formatPhone(order.customerPhone)} · {order.deliveryLocation}
+                  </p>
+                }
+                actions={children(order)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ResolveForm({ order }: { order: Order }) {
+  return (
+    <form action={resolveOrderAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <input type="hidden" name="orderId" value={order.id} />
+      <div className="flex-1 space-y-1">
+        <label htmlFor={`resolve-${order.id}`} className="block text-xs font-medium">
+          Note (customer and seller see this)
+        </label>
+        <input
+          id={`resolve-${order.id}`}
+          name="note"
+          maxLength={500}
+          placeholder="For example: Seller confirmed the item was damaged."
+          className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+        />
+      </div>
+      <div className="flex gap-2">
+        <SubmitButton name="decision" value="release" className="min-h-10 py-1.5" pendingLabel="Saving…">
+          Pay seller
+        </SubmitButton>
+        <SubmitButton name="decision" value="refund" variant="danger" className="min-h-10 py-1.5" pendingLabel="Saving…">
+          Refund customer
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+function RetryForm({ order, kind, label }: { order: Order; kind: "payout" | "refund"; label: string }) {
+  return (
+    <form action={retryMoneyAction}>
+      <input type="hidden" name="orderId" value={order.id} />
+      <input type="hidden" name="kind" value={kind} />
+      <SubmitButton variant="secondary" className="min-h-10 py-1.5" pendingLabel="Trying…">
+        {label}
+      </SubmitButton>
+    </form>
   );
 }

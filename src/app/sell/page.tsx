@@ -16,7 +16,10 @@ const steps = [
     text: "Add your business name, phone number and location, and upload your business registration certificate.",
   },
   { title: "List your products", text: "Add photos, a price in cedis, and delivery or pickup details." },
-  { title: "Get orders by phone", text: "Customers send order requests. You call them to confirm and arrange payment." },
+  {
+    title: "Get paid safely",
+    text: "Customers pay on U7. Deliver the order and we send the money to your Mobile Money wallet.",
+  },
 ];
 
 export default async function SellPage() {
@@ -35,7 +38,7 @@ export default async function SellPage() {
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Sell on U7</h1>
           <p className="text-lg text-muted">
             Reach customers across Ghana. List your products for free, show your prices in cedis, and
-            receive order requests straight to your dashboard.
+            get paid safely: customers pay on U7 and we send you the money after delivery.
           </p>
           {isSupabaseConfigured() ? (
             <div className="flex flex-wrap gap-2">

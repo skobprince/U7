@@ -2,8 +2,10 @@ import type {
   Category,
   CategorySlug,
   DeliveryPreference,
+  EscrowStatus,
   OrderStatus,
   PaymentMethod,
+  PayoutStatus,
   SellerDocumentType,
   StockStatus,
   VerificationStatus,
@@ -95,22 +97,34 @@ export const DELIVERY_PREFERENCE_LABELS: Record<DeliveryPreference, string> = {
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  mobile_money: "Mobile Money",
+  in_app: "Paid on U7",
+  mobile_money: "Mobile Money (paid to seller)",
   cash_on_delivery: "Cash on delivery",
   pay_on_pickup: "Pay at pickup",
 };
 
-export const PAYMENT_METHOD_HELP: Record<PaymentMethod, string> = {
-  mobile_money:
-    "The seller will call you with their MoMo number. Pay only after you confirm the order with them.",
-  cash_on_delivery: "Pay the rider in cash when your order arrives.",
-  pay_on_pickup: "Pay the seller when you collect your order.",
+/** The safety message shown on product, cart and checkout pages. */
+export const PAYMENT_SAFETY_MESSAGE =
+  "Always pay inside U7. Your money is held safely until you receive your order. Never pay a seller directly or send money to anyone claiming to be from U7.";
+
+export const ESCROW_STATUS_LABELS: Record<EscrowStatus, string> = {
+  unpaid: "Not paid",
+  held: "Paid. U7 is holding the money",
+  disputed: "Problem reported. U7 is reviewing",
+  released: "Money released to seller",
+  refund_pending: "Refund on the way",
+  refunding: "Refund on the way",
+  refunded: "Refunded",
+  cancelled: "Cancelled (not paid)",
 };
 
-/** Which payment methods make sense for each delivery preference. */
-export const PAYMENT_METHODS_FOR: Record<DeliveryPreference, PaymentMethod[]> = {
-  delivery: ["mobile_money", "cash_on_delivery"],
-  pickup: ["mobile_money", "pay_on_pickup"],
+export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
+  not_due: "Not due yet",
+  pending: "Payout being prepared",
+  waiting_for_account: "Add your payout details to get paid",
+  processing: "Payout sent",
+  paid: "Paid to you",
+  failed: "Payout failed. U7 will retry",
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

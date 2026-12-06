@@ -11,12 +11,19 @@ import {
   SELLER_DOCUMENT_LABELS,
 } from "@/lib/constants";
 import { valuesFrom, type FormState } from "@/lib/form-state";
+import { toLocalPhone } from "@/lib/format";
+import { isPaymentsConfigured } from "@/lib/payments/config";
+import { processRefund } from "@/lib/payments/escrow";
+import { createMobileMoneyRecipient, listMobileMoneyProviders } from "@/lib/payments/paystack";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { SUPABASE_URL } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
-import type { OrderStatus, SellerDocumentType } from "@/lib/types";
+import type { SellerDocumentType } from "@/lib/types";
 import {
   UUID_PATTERN,
   formToObject,
+  isValidGhanaPhone,
+  normalizePhone,
   validateProduct,
   validateSellerProfile,
   type ProductFormData,
@@ -255,24 +262,87 @@ export async function deleteProductAction(formData: FormData) {
 }
 
 // ---------------------------------------------------------------------------
-// Orders
+// Orders (paid on U7 and held in escrow)
 // ---------------------------------------------------------------------------
-const ORDER_STATUSES: OrderStatus[] = ["new", "confirmed", "completed", "cancelled"];
+const ORDER_ACTIONS = ["confirm", "deliver", "cancel"] as const;
 
-export async function updateOrderStatusAction(formData: FormData) {
-  const viewer = await requireSeller();
+export async function sellerOrderAction(formData: FormData) {
+  await requireSeller();
   const orderId = String(formData.get("orderId") ?? "");
-  const status = String(formData.get("status") ?? "") as OrderStatus;
-  if (!UUID_PATTERN.test(orderId) || !ORDER_STATUSES.includes(status)) redirect("/seller?error=order");
+  const action = String(formData.get("action") ?? "") as (typeof ORDER_ACTIONS)[number];
+  if (!UUID_PATTERN.test(orderId) || !ORDER_ACTIONS.includes(action)) redirect("/seller?error=order#orders");
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("orders")
-    .update({ status })
-    .eq("id", orderId)
-    .eq("seller_id", viewer.seller.id);
-  if (error) redirect("/seller?error=order");
+  const { error } = await supabase.rpc("seller_update_order", { p_order_id: orderId, p_action: action });
+  if (error) redirect("/seller?error=order#orders");
+
+  // A cancelled paid order is refunded to the customer straight away (the
+  // scheduled job retries if Paystack is unavailable).
+  if (action === "cancel" && isPaymentsConfigured()) {
+    try {
+      await processRefund(orderId);
+    } catch (err) {
+      console.error("refund after seller cancel failed", err);
+    }
+  }
 
   revalidatePath("/seller");
-  redirect("/seller?saved=order#orders");
+  redirect(`/seller?saved=order-${action}#orders`);
+}
+
+// ---------------------------------------------------------------------------
+// Payout details (where U7 sends the seller's money)
+// ---------------------------------------------------------------------------
+export type PayoutFormState = { status: "idle" | "error" | "success"; message?: string };
+
+export async function savePayoutAccountAction(_prev: PayoutFormState, formData: FormData): Promise<PayoutFormState> {
+  const viewer = await requireSeller();
+  if (!isPaymentsConfigured()) return { status: "error", message: "Payouts are not available yet." };
+
+  const providerCode = String(formData.get("providerCode") ?? "").trim();
+  const accountName = String(formData.get("accountName") ?? "").trim().slice(0, 100);
+  const accountNumber = normalizePhone(String(formData.get("accountNumber") ?? "").trim());
+  if (!providerCode) return { status: "error", message: "Choose your Mobile Money network." };
+  if (accountName.length < 2) return { status: "error", message: "Enter the name on the Mobile Money account." };
+  if (!isValidGhanaPhone(accountNumber)) return { status: "error", message: "Enter a valid Mobile Money number." };
+  const localNumber = toLocalPhone(accountNumber);
+
+  let providers;
+  try {
+    providers = await listMobileMoneyProviders();
+  } catch {
+    return { status: "error", message: "We could not reach the payment service. Please try again." };
+  }
+  const provider = providers.find((p) => p.code === providerCode);
+  if (!provider) return { status: "error", message: "Choose your Mobile Money network." };
+
+  let recipient;
+  try {
+    recipient = await createMobileMoneyRecipient({ name: accountName, accountNumber: localNumber, providerCode });
+  } catch (err) {
+    return {
+      status: "error",
+      message: `Paystack could not use this account: ${err instanceof Error ? err.message : "please check the details"}.`,
+    };
+  }
+
+  // Written with the secret key: sellers cannot change payout details
+  // directly, only through this check with Paystack.
+  const { error } = await createAdminClient().from("seller_payout_accounts").upsert({
+    seller_id: viewer.seller.id,
+    provider_code: provider.code,
+    provider_name: provider.name,
+    account_number: localNumber,
+    account_name: recipient.details?.account_name || accountName,
+    recipient_code: recipient.recipient_code,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error("save payout account failed", error);
+    return { status: "error", message: "We could not save your payout details. Please try again." };
+  }
+
+  revalidatePath("/seller");
+  revalidatePath("/seller/profile");
+  return { status: "success", message: "Payout details saved. Released payments will be sent to this account." };
 }

@@ -4,9 +4,12 @@ import { SetupRequired } from "@/components/setup-required";
 import { Card, Container, Notice, PageHeader } from "@/components/ui";
 import { requireViewer } from "@/lib/auth";
 import { listSellerDocuments } from "@/lib/data/documents";
+import { getMobileMoneyProviders, getMyPayoutAccount } from "@/lib/data/payouts";
+import { isPaymentsConfigured } from "@/lib/payments/config";
 import { formatPhone } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { BusinessDocuments } from "./business-documents";
+import { PayoutForm } from "./payout-form";
 import { SellerProfileForm } from "./seller-profile-form";
 
 export const metadata: Metadata = { title: "Seller profile" };
@@ -18,6 +21,9 @@ export default async function SellerProfilePage({ searchParams }: PageProps<"/se
   const params = await searchParams;
   const documents = seller ? await listSellerDocuments([seller.id]) : [];
   const hasRegistration = documents.some((d) => d.docType === "business_registration");
+  const paymentsReady = isPaymentsConfigured();
+  const [payoutAccount, providers] =
+    seller && paymentsReady ? await Promise.all([getMyPayoutAccount(seller.id), getMobileMoneyProviders()]) : [null, []];
 
   return (
     <Container className="max-w-3xl space-y-6 py-8">
@@ -75,6 +81,49 @@ export default async function SellerProfilePage({ searchParams }: PageProps<"/se
           )}
         </Card>
       </section>
+      {seller ? (
+        <section id="payouts" aria-labelledby="payouts-heading" className="scroll-mt-24">
+          <Card className="space-y-4">
+            <div>
+              <h2 id="payouts-heading" className="text-lg font-bold">
+                Payout details
+              </h2>
+              <p className="text-sm text-muted">
+                Customers pay on U7 and we hold the money until they receive their order. Then we send it to
+                your Mobile Money wallet, minus the payment fee (about 2%).
+              </p>
+            </div>
+            {!paymentsReady ? (
+              <p className="rounded-xl bg-canvas p-4 text-sm text-muted">Payouts will be available soon.</p>
+            ) : providers.length === 0 ? (
+              <Notice tone="warning">We could not load the Mobile Money networks. Please refresh the page.</Notice>
+            ) : (
+              <>
+                {payoutAccount ? (
+                  <p className="rounded-xl bg-brand-50 p-3 text-sm">
+                    Payouts go to <strong>{payoutAccount.providerName}</strong> {payoutAccount.accountNumber} (
+                    {payoutAccount.accountName}).
+                  </p>
+                ) : (
+                  <Notice tone="warning">Add your Mobile Money details so we can pay you for your orders.</Notice>
+                )}
+                <PayoutForm
+                  providers={providers}
+                  current={
+                    payoutAccount
+                      ? {
+                          providerCode: payoutAccount.providerCode,
+                          accountNumber: payoutAccount.accountNumber,
+                          accountName: payoutAccount.accountName,
+                        }
+                      : null
+                  }
+                />
+              </>
+            )}
+          </Card>
+        </section>
+      ) : null}
     </Container>
   );
 }

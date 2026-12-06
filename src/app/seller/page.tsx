@@ -9,13 +9,15 @@ import { SetupRequired } from "@/components/setup-required";
 import { ButtonLink, Card, Container, EmptyState, Notice, PageHeader, buttonStyles, cn } from "@/components/ui";
 import { VerificationBadge } from "@/components/verification-badge";
 import { requireViewer } from "@/lib/auth";
-import { ORDER_STATUS_LABELS, STOCK_LABELS } from "@/lib/constants";
+import { STOCK_LABELS } from "@/lib/constants";
 import { listMySellerProducts, listOrdersForSeller } from "@/lib/data/account";
 import { hasRegistrationDocument } from "@/lib/data/documents";
+import { getMyPayoutAccount } from "@/lib/data/payouts";
+import { isPaymentsConfigured } from "@/lib/payments/config";
 import { formatCedis, formatPhone, sellerLocation, telLink } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import type { OrderStatus } from "@/lib/types";
-import { requestVerificationAction, updateOrderStatusAction } from "./actions";
+import { requestVerificationAction } from "./actions";
+import { SellerOrderActions } from "./seller-order-actions";
 import { DeleteProductButton } from "./delete-product-button";
 
 export const metadata: Metadata = { title: "Seller dashboard" };
@@ -27,13 +29,15 @@ const SAVED_MESSAGES: Record<string, string> = {
   "new-product": "Your listing is now live on U7.",
   deleted: "The listing has been removed.",
   verification: "Thanks! U7 will review your business and may call you.",
-  order: "Order status updated.",
+  "order-confirm": "Order confirmed. Deliver it, then mark it as delivered.",
+  "order-deliver": "Marked as delivered. You will be paid when the customer confirms, or after 3 days.",
+  "order-cancel": "Order cancelled. The customer is being refunded.",
 };
 
 const ERROR_MESSAGES: Record<string, string> = {
   verification: "We could not send your verification request. Please try again.",
   delete: "We could not remove that listing. Please try again.",
-  order: "We could not update that order. Please try again.",
+  order: "We could not update that order. It may have changed. Please refresh and try again.",
   documents: "Upload your business registration document before asking for verification.",
 };
 
@@ -47,10 +51,12 @@ export default async function SellerDashboardPage({ searchParams }: PageProps<"/
   const saved = typeof params.saved === "string" ? SAVED_MESSAGES[params.saved] : undefined;
   const failed = typeof params.error === "string" ? ERROR_MESSAGES[params.error] : undefined;
 
-  const [products, orders, hasRegistration] = await Promise.all([
+  const paymentsReady = isPaymentsConfigured();
+  const [products, orders, hasRegistration, payoutAccount] = await Promise.all([
     listMySellerProducts(seller.id),
     listOrdersForSeller(seller.id),
     hasRegistrationDocument(seller.id),
+    paymentsReady ? getMyPayoutAccount(seller.id) : Promise.resolve(null),
   ]);
   const newOrders = orders.filter((o) => o.status === "new").length;
 
@@ -76,6 +82,15 @@ export default async function SellerDashboardPage({ searchParams }: PageProps<"/
       />
 
       {saved ? <Notice tone="success">{saved}</Notice> : null}
+      {paymentsReady && !payoutAccount ? (
+        <Notice tone="warning" title="Add your payout details">
+          Customers pay on U7 and we send the money to your Mobile Money wallet after they receive their order.{" "}
+          <Link href="/seller/profile#payouts" className="font-semibold underline">
+            Add your Mobile Money number
+          </Link>{" "}
+          so we can pay you.
+        </Notice>
+      ) : null}
       {failed ? <Notice tone="error">{failed}</Notice> : null}
 
       {/* Verification */}
@@ -198,7 +213,7 @@ export default async function SellerDashboardPage({ searchParams }: PageProps<"/
       {/* Orders */}
       <section id="orders" aria-labelledby="orders-heading" className="scroll-mt-32 space-y-4">
         <h2 id="orders-heading" className="text-xl font-bold">
-          Order requests {newOrders > 0 ? <span className="text-base font-medium text-muted">({newOrders} new)</span> : null}
+          Orders {newOrders > 0 ? <span className="text-base font-medium text-muted">({newOrders} new)</span> : null}
         </h2>
         {orders.length === 0 ? (
           <EmptyState title="No orders yet">When customers order your products, they will show here.</EmptyState>
@@ -228,31 +243,7 @@ export default async function SellerDashboardPage({ searchParams }: PageProps<"/
                       ) : null}
                     </div>
                   }
-                  actions={
-                    <form action={updateOrderStatusAction} className="flex flex-wrap items-end gap-2">
-                      <input type="hidden" name="orderId" value={order.id} />
-                      <div className="space-y-1">
-                        <label htmlFor={`status-${order.id}`} className="block text-xs font-medium">
-                          Order status
-                        </label>
-                        <select
-                          id={`status-${order.id}`}
-                          name="status"
-                          defaultValue={order.status}
-                          className="h-10 rounded-lg border border-line bg-white px-2 text-sm"
-                        >
-                          {(Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).map((s) => (
-                            <option key={s} value={s}>
-                              {ORDER_STATUS_LABELS[s]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <SubmitButton variant="secondary" className="min-h-10 py-1.5" pendingLabel="Saving…">
-                        Update
-                      </SubmitButton>
-                    </form>
-                  }
+                  actions={<SellerOrderActions order={order} />}
                 />
               </li>
             ))}

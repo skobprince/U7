@@ -29,7 +29,7 @@ export default function HomePage() {
           <ul className="grid grid-cols-2 gap-3 text-sm">
             {[
               { icon: <VerifiedIcon />, title: "Verified sellers", text: "U7 checks a business before it gets a badge." },
-              { icon: <MoneyIcon />, title: "Pay your way", text: "Mobile Money, cash on delivery or at pickup." },
+              { icon: <MoneyIcon />, title: "Safe payments", text: "Pay with MoMo or card. U7 holds your money until you receive your order." },
               { icon: <TruckIcon />, title: "Delivery or pickup", text: "Fees and areas shown before you order." },
               { icon: <ShieldIcon />, title: "Shop safely", text: "Simple tips and a team you can contact." },
             ].map((item) => (

@@ -1,12 +1,17 @@
 "use server";
 
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getViewer } from "@/lib/auth";
 import { groupCartBySeller, type CartLine } from "@/lib/cart";
 import { MAX_CART_QUANTITY } from "@/lib/constants";
 import { getDemoProductsByIds } from "@/lib/data/catalog";
 import { valuesFrom } from "@/lib/form-state";
+import { isPaymentsConfigured } from "@/lib/payments/config";
+import { initializeTransaction, toPesewas } from "@/lib/payments/paystack";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import type { DeliveryPreference, PaymentMethod, PlacedOrder } from "@/lib/types";
+import type { DeliveryPreference, PlacedOrder } from "@/lib/types";
 import { UUID_PATTERN, formToObject, validateCheckout, type CheckoutData } from "@/lib/validation";
 
 export type CheckoutFields = keyof CheckoutData | "items";
@@ -23,7 +28,6 @@ export type CheckoutState =
       demo: boolean;
       orders: PlacedOrder[];
       deliveryPreference: DeliveryPreference;
-      paymentMethod: PaymentMethod;
     };
 
 type RequestedItem = { productId: string; quantity: number };
@@ -118,45 +122,56 @@ export async function placeOrderAction(
       demo: true,
       orders,
       deliveryPreference: data.deliveryPreference,
-      paymentMethod: data.paymentMethod,
     };
   }
 
-  // ---- Live: the database checks prices and stock, then saves the orders ----
+  // ---- Live: create unpaid orders, then send the customer to Paystack -------
+  const viewer = await getViewer();
+  if (!viewer) {
+    return { status: "error", message: "Please sign in to pay for your order.", values };
+  }
+  if (!isPaymentsConfigured()) {
+    return { status: "error", message: "Payments are not available yet. Please try again later.", values };
+  }
+
   const supabase = await createClient();
-  const { data: rows, error } = await supabase.rpc("place_order", {
+  const { data: rows, error } = await supabase.rpc("start_checkout", {
     p_customer_name: data.customerName,
     p_customer_phone: data.customerPhone,
     p_delivery_location: data.deliveryLocation,
     p_delivery_preference: data.deliveryPreference,
-    p_payment_method: data.paymentMethod,
     p_notes: data.notes,
     p_items: items.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
   });
 
   if (error) {
-    // 22023 = a friendly validation message raised by place_order().
+    // 22023 = a friendly validation message raised by start_checkout().
     const message =
-      error.code === "22023" ? error.message : "We could not send your order. Please try again.";
-    if (error.code !== "22023") console.error("place_order failed", error);
+      error.code === "22023" ? error.message : "We could not start your payment. Please try again.";
+    if (error.code !== "22023") console.error("start_checkout failed", error);
     return { status: "error", message, values };
   }
 
-  const orders: PlacedOrder[] = (rows ?? []).map((row: Record<string, unknown>) => ({
-    reference: String(row.reference),
-    sellerId: String(row.seller_id),
-    sellerName: String(row.seller_name),
-    sellerPhone: String(row.seller_phone),
-    subtotal: Number(row.subtotal),
-    deliveryFee: row.delivery_fee === null ? null : Number(row.delivery_fee),
-    total: Number(row.total),
-  }));
+  const payment = (rows as Array<{ payment_reference: string; amount: number }>)?.[0];
+  const origin = (await headers()).get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  let paystackUrl: string;
+  try {
+    const tx = await initializeTransaction({
+      email: viewer.email,
+      amount: toPesewas(Number(payment.amount)),
+      reference: payment.payment_reference,
+      callbackUrl: `${origin}/checkout/paid`,
+      metadata: { customer_id: viewer.userId },
+    });
+    paystackUrl = tx.authorization_url;
+  } catch (err) {
+    console.error("Paystack initialize failed", err);
+    return {
+      status: "error",
+      message: "We could not connect to the payment service. Please try again in a moment.",
+      values,
+    };
+  }
 
-  return {
-    status: "success",
-    demo: false,
-    orders,
-    deliveryPreference: data.deliveryPreference,
-    paymentMethod: data.paymentMethod,
-  };
+  redirect(paystackUrl);
 }

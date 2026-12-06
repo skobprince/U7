@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { groupCartBySeller } from "@/lib/cart";
-import { MAX_CART_QUANTITY } from "@/lib/constants";
+import { MAX_CART_QUANTITY, PAYMENT_SAFETY_MESSAGE } from "@/lib/constants";
 import { formatCedis } from "@/lib/format";
 import type { CategorySlug } from "@/lib/types";
-import { CartIcon, MinusIcon, PlusIcon, TrashIcon } from "../icons";
+import { CartIcon, MinusIcon, PlusIcon, ShieldIcon, TrashIcon } from "../icons";
 import { ProductImage } from "../product-image";
 import { ButtonLink, EmptyState, Notice } from "../ui";
 import { cartActions, useCart } from "./cart-store";
@@ -117,8 +117,9 @@ export function CartView() {
         <ButtonLink href="/checkout" className="w-full">
           Continue to checkout
         </ButtonLink>
-        <p className="text-xs text-muted">
-          No payment is taken on U7. You arrange payment directly with the seller.
+        <p className="flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-xs text-ink/90">
+          <ShieldIcon className="mt-0.5 shrink-0 text-brand-700" />
+          <span>{PAYMENT_SAFETY_MESSAGE}</span>
         </p>
       </aside>
     </div>

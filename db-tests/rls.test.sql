@@ -23,13 +23,8 @@ select pg_temp.expect_count('select * from products', 25, 'anon sees products');
 select pg_temp.expect_fail($$insert into products (seller_id,name,price,category_slug) values ('a0000000-0000-4000-8000-000000000001','Hack',1,'appliances')$$, 'anon insert product');
 select pg_temp.expect_fail($$select * from orders$$, 'anon read orders');
 select pg_temp.expect_fail($$select * from profiles$$, 'anon read profiles');
-select * from place_order('Yaw Anon','024 123 4567','Adum, Kumasi','delivery','cash_on_delivery',null,
-  '[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":2},{"product_id":"b0000000-0000-4000-8000-000000000012","quantity":1}]');
-select pg_temp.expect_fail($$select * from place_order('Yaw','0241234567','Adum','delivery','cash_on_delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000010","quantity":1}]')$$, 'out of stock order');
-select pg_temp.expect_fail($$select * from place_order('Yaw','0241234567','Adum','delivery','cash_on_delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000018","quantity":1}]')$$, 'pickup-only item with delivery');
-select pg_temp.expect_fail($$select * from place_order('Yaw','12345','Adum','delivery','cash_on_delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":1}]')$$, 'bad phone');
-select pg_temp.expect_fail($$select * from place_order('Yaw','0241234567','Adum','pickup','cash_on_delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":1}]')$$, 'COD with pickup');
-select pg_temp.expect_fail($$select * from place_order('Yaw','0241234567','Adum','delivery','cash_on_delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":99}]')$$, 'quantity 99');
+select pg_temp.expect_fail($$select * from place_order('Yaw','0241234567','Adum','delivery','cash_on_delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":1}]')$$, 'old pay-the-seller checkout is off');
+select pg_temp.expect_fail($$select * from start_checkout('Yaw','0241234567','Adum','delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":1}]')$$, 'anon cannot check out');
 select pg_temp.expect_fail($$select admin_review_seller('a0000000-0000-4000-8000-000000000003', true)$$, 'anon admin review');
 reset role;
 
@@ -66,25 +61,67 @@ select pg_temp.expect_fail($$select admin_set_product_hidden('b0000000-0000-4000
 select pg_temp.expect_count($$select * from orders$$, 0, 'seller1 sees no orders yet');
 reset role;
 
--- ===== customer
+-- ===== customer starts a checkout (2 sellers: blender 300+20, dress 280+30 = 630)
 set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
-select reference, seller_name, subtotal, delivery_fee, total from place_order('Ama Mensah','+233241234567','East Legon, Accra','delivery','mobile_money','Call before coming',
+select * from start_checkout('Ama Mensah','+233241234567','East Legon, Accra','delivery','Call before coming',
   (select jsonb_agg(jsonb_build_object('product_id', id, 'quantity', 1)) from products where name in ('Kofi blender','Ankara wrap dress')));
-select pg_temp.expect_count($$select * from orders$$, 2, 'customer sees own 2 orders (not anon order)');
+select pg_temp.expect_count($$select * from orders where escrow_status='unpaid'$$, 2, 'customer sees own 2 unpaid orders');
 select pg_temp.expect_count($$select * from order_items$$, 2, 'customer sees own order items');
-do $$ declare n int; begin update orders set status='completed'; get diagnostics n = row_count; if n<>0 then raise exception 'FAIL customer updated order'; end if; raise notice 'OK customer cannot update order status'; end $$;
+select pg_temp.expect_count($$select * from payments where amount=630$$, 1, 'one payment for the whole cart');
+select pg_temp.expect_fail($$select * from start_checkout('Yaw','0241234567','Adum','delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000010","quantity":1}]')$$, 'out of stock order');
+select pg_temp.expect_fail($$select * from start_checkout('Yaw','0241234567','Adum','delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000018","quantity":1}]')$$, 'pickup-only item with delivery');
+select pg_temp.expect_fail($$select * from start_checkout('Yaw','12345','Adum','delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":1}]')$$, 'bad phone');
+select pg_temp.expect_fail($$select * from start_checkout('Yaw','0241234567','Adum','delivery',null,'[{"product_id":"b0000000-0000-4000-8000-000000000008","quantity":99}]')$$, 'quantity 99');
+select pg_temp.expect_fail($$select mark_payment_paid((select reference from payments limit 1), 63000, 0, 'card')$$, 'customer cannot mark payment paid');
+select pg_temp.expect_fail($$select customer_confirm_received((select id from orders limit 1))$$, 'confirm an unpaid order');
+select pg_temp.expect_fail($$update orders set status='completed'$$, 'customer update order directly');
 reset role;
 
--- ===== seller 1 sees their order
+select o.id as kofi_order from orders o join sellers s on s.id=o.seller_id where s.business_name='Kofi Shop' \gset
+select o.id as dress_order from orders o where o.payment_id is not null and o.id <> :'kofi_order' \gset
+select reference as pay_ref from payments \gset
+
+-- sellers cannot see unpaid orders
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_count($$select * from orders$$, 0, 'seller cannot see unpaid order');
+select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'kofi_order', 'confirm'), 'seller confirm unpaid order');
+reset role;
+
+-- ===== server (service_role) confirms the payment with the amount Paystack reported
+set role service_role;
+select pg_temp.expect_fail(format('select mark_payment_paid(%L, 1000, 0, %L)', :'pay_ref', 'card'), 'payment amount mismatch');
+select mark_payment_paid(:'pay_ref', 63000, 1229, 'mobile_money');
+select pg_temp.expect_count($$select * from orders where escrow_status='held'$$, 2, 'both orders held after payment');
+select pg_temp.expect_count($$select 1 where (select sum(fee_amount) from orders) = 12.29 and (select sum(payout_amount) from orders) = 617.71$$, 1, 'fee shared between orders exactly');
+select pg_temp.expect_count(format('select 1 where not mark_payment_paid(%L, 63000, 1229, %L)', :'pay_ref', 'card'), 1, 'second payment notice is ignored');
+reset role;
+
+-- ===== seller 1 handles their order
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 select pg_temp.expect_count($$select * from orders$$, 1, 'seller1 sees only own shop order');
-update orders set status='confirmed';
 select pg_temp.expect_fail($$update orders set total=1$$, 'seller change total');
+select pg_temp.expect_fail($$update orders set escrow_status='released'$$, 'seller release own money');
+select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'dress_order', 'confirm'), 'seller update another shop order');
+select seller_update_order(:'kofi_order', 'confirm');
+select seller_update_order(:'kofi_order', 'deliver');
+select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'kofi_order', 'cancel'), 'seller cancel after delivery');
+select pg_temp.expect_fail(format('select customer_confirm_received(%L)', :'kofi_order'), 'seller confirm receipt for customer');
+reset role;
+
+-- ===== customer confirms one order and reports a problem with the other
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select customer_confirm_received(:'kofi_order');
+select pg_temp.expect_fail(format('select customer_report_problem(%L, %L)', :'dress_order', 'bad'), 'problem report too short');
+select customer_report_problem(:'dress_order', 'The dress is the wrong size and colour.');
+select pg_temp.expect_count($$select * from orders where escrow_status='released' and payout_status='pending'$$, 1, 'confirmed order released');
+select pg_temp.expect_count($$select * from orders where escrow_status='disputed'$$, 1, 'other order disputed');
+select pg_temp.expect_fail(format('select admin_resolve_order(%L, true)', :'dress_order'), 'customer resolve own dispute');
 reset role;
 
 -- ===== seller 2 sees nothing
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
 select pg_temp.expect_count($$select * from orders$$, 0, 'unrelated user sees no orders');
+select pg_temp.expect_count($$select * from payments$$, 0, 'unrelated user sees no payments');
 select pg_temp.expect_count($$select * from profiles$$, 1, 'user sees only own profile');
 select pg_temp.expect_count($$select * from seller_documents$$, 0, 'other user cannot see seller documents');
 select pg_temp.expect_count($$select * from storage.objects where bucket_id='seller-documents'$$, 0, 'other user cannot see document files');
@@ -94,7 +131,12 @@ reset role;
 set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-8444-444444444444';
 select admin_review_seller((select id from sellers where business_name='Kofi Shop'), true, null);
 select admin_set_product_hidden('b0000000-0000-4000-8000-000000000001', true, 'Photo does not match');
-select pg_temp.expect_count($$select * from orders$$, 4, 'admin sees all orders');
+select pg_temp.expect_count($$select * from orders$$, 2, 'admin sees all orders');
+select pg_temp.expect_count($$select * from payments$$, 1, 'admin sees payments');
+select admin_resolve_order(:'dress_order', false, 'Seller sent the wrong item');
+select pg_temp.expect_count($$select * from orders where escrow_status='refund_pending'$$, 1, 'admin refund decision');
+select pg_temp.expect_fail(format('select admin_resolve_order(%L, true)', :'dress_order'), 'resolve the same order twice');
+select pg_temp.expect_fail($$select claim_refund(id) from orders$$, 'admin cannot call server-only refund');
 select pg_temp.expect_count($$select * from products$$, 26, 'admin sees hidden product');
 select pg_temp.expect_count($$select * from seller_documents$$, 1, 'admin sees seller documents');
 select pg_temp.expect_count($$select * from storage.objects where bucket_id='seller-documents'$$, 1, 'admin can read document files');
@@ -112,4 +154,46 @@ set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222
 insert into storage.objects (bucket_id, name) values ('product-images', '22222222-2222-4222-8222-222222222222/a.jpg');
 select pg_temp.expect_fail($$insert into storage.objects (bucket_id, name) values ('product-images', '33333333-3333-4333-8333-333333333333/a.jpg')$$, 'upload into other user folder');
 reset role;
+-- ===== server: payouts and refunds
+set role service_role;
+select pg_temp.expect_count(format('select * from claim_payout(%L)', :'kofi_order'), 0, 'no payout without payout account');
+select pg_temp.expect_count($$select * from orders where payout_status='waiting_for_account'$$, 1, 'payout waits for account');
+insert into seller_payout_accounts (seller_id, provider_code, provider_name, account_number, account_name, recipient_code)
+  values ((select id from sellers where business_name='Kofi Shop'), 'MTN', 'MTN Mobile Money', '0241112222', 'Kofi Boateng', 'RCP_test123');
+select transfer_reference as po_ref from claim_payout(:'kofi_order') \gset
+select pg_temp.expect_count(format('select * from claim_payout(%L)', :'kofi_order'), 0, 'payout cannot be claimed twice');
+select record_payout_result(:'po_ref', 'paid', 'TRF_1', null);
+select pg_temp.expect_count($$select * from orders where payout_status='paid' and payout_amount=313.76$$, 1, 'seller paid minus fee share');
+select pg_temp.expect_count(format('select * from claim_refund(%L) where amount=310', :'dress_order'), 1, 'refund claimed for full order total');
+select pg_temp.expect_count(format('select * from claim_refund(%L)', :'dress_order'), 0, 'refund cannot be claimed twice');
+select record_refund_result(:'dress_order', true, '12345', null);
+select pg_temp.expect_count($$select * from orders where escrow_status='refunded'$$, 1, 'order refunded');
+reset role;
+
+-- seller sees own payout account; other users do not
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_count($$select * from seller_payout_accounts$$, 1, 'seller sees own payout account');
+select pg_temp.expect_fail($$insert into seller_payout_accounts values (my_seller_id(),'MTN','x','1','x','RCP_fake',now())$$, 'seller writes payout account directly');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
+select pg_temp.expect_count($$select * from seller_payout_accounts$$, 0, 'other user cannot see payout accounts');
+reset role;
+
+-- ===== auto-release after 3 days, and unpaid orders cancelled after 2 hours
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select payment_reference as pay2 from start_checkout('Ama Mensah','0241234567','East Legon','delivery',null,
+  (select jsonb_agg(jsonb_build_object('product_id', id, 'quantity', 2)) from products where name = 'Kofi blender')) \gset
+select payment_reference as pay3 from start_checkout('Ama Mensah','0241234567','East Legon','delivery',null,
+  (select jsonb_agg(jsonb_build_object('product_id', id, 'quantity', 1)) from products where name = 'Kofi blender')) \gset
+reset role;
+set role service_role;
+select mark_payment_paid(:'pay2', 62000, 1209, 'card');
+reset role;
+update orders set delivered_at = now() - interval '4 days' where payment_id = (select id from payments where reference = :'pay2');
+update orders set created_at = now() - interval '3 hours' where payment_id = (select id from payments where reference = :'pay3');
+set role service_role;
+select pg_temp.expect_count($$select * from run_escrow_maintenance() where released = 1 and cancelled = 1$$, 1, 'maintenance released 1 and cancelled 1');
+reset role;
+select pg_temp.expect_count(format('select * from orders o join payments p on p.id=o.payment_id where p.reference=%L and o.escrow_status=%L', :'pay3', 'cancelled'), 1, 'unpaid order cancelled');
+
 select 'ALL RLS TESTS PASSED';

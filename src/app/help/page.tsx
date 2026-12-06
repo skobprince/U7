@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChatIcon, MoneyIcon, ReturnIcon, ShieldIcon, TruckIcon, VerifiedIcon } from "@/components/icons";
 import { Container, PageHeader } from "@/components/ui";
-import { SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/constants";
+import { PAYMENT_SAFETY_MESSAGE, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Help, returns and safety",
@@ -18,10 +18,10 @@ const sections: { id: string; title: string; icon: ReactNode; body: ReactNode }[
     body: (
       <ol className="list-decimal space-y-2 pl-5">
         <li>Find a product and check the price, delivery fee and pickup location.</li>
-        <li>Add it to your cart and enter your name, phone number and location.</li>
-        <li>Choose delivery or pickup, and how you want to pay.</li>
-        <li>You get an order reference (for example U7-7KQ4MZ). The seller calls you to confirm.</li>
-        <li>Pay the seller using the method you chose, then receive or collect your item.</li>
+        <li>Add it to your cart, sign in, and enter your name, phone number and location.</li>
+        <li>Choose delivery or pickup, then pay securely on U7 with Mobile Money or a card.</li>
+        <li>You get an order reference (for example U7-7KQ4MZ). The seller confirms and may call you.</li>
+        <li>Receive or collect your item, check it, then tap &ldquo;I received my order&rdquo; so the seller is paid.</li>
       </ol>
     ),
   },
@@ -32,15 +32,16 @@ const sections: { id: string; title: string; icon: ReactNode; body: ReactNode }[
     body: (
       <>
         <p>
-          <strong>U7 does not take payments in this early version.</strong> You pay the seller
-          directly. You can choose:
+          <strong>{PAYMENT_SAFETY_MESSAGE}</strong>
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li><strong>Mobile Money</strong>: the seller gives you their MoMo number after they confirm your order.</li>
-          <li><strong>Cash on delivery</strong>: pay the rider when your item arrives.</li>
-          <li><strong>Pay at pickup</strong>: pay when you collect from the seller.</li>
+          <li>At checkout you pay with <strong>Mobile Money</strong> (MTN, Telecel, AirtelTigo) or a <strong>card</strong> on the secure Paystack page.</li>
+          <li>U7 holds the money. The seller can see that you have paid, but does not receive the money yet.</li>
+          <li>When your order arrives, check it, then tap <strong>I received my order</strong> in My orders. The seller is paid.</li>
+          <li>If something is wrong, tap <strong>Report a problem</strong>. The money stays on hold while U7 reviews it, and we can refund you.</li>
+          <li>If you do nothing, the money is released to the seller 3 days after they mark the order delivered.</li>
+          <li>If the seller cancels your order, you get all your money back.</li>
         </ul>
-        <p>Check that the MoMo name matches the business name before you send money.</p>
       </>
     ),
   },
@@ -50,15 +51,20 @@ const sections: { id: string; title: string; icon: ReactNode; body: ReactNode }[
     icon: <ReturnIcon />,
     body: (
       <>
-        <p>Each seller sets their own return rules. Before you pay, ask the seller:</p>
+        <p>
+          If your order does not arrive, or it is damaged or not as described, tap <strong>Report a problem</strong> in
+          My orders <strong>before</strong> you confirm you received it. U7 holds your money while we review it and can
+          refund you in full.
+        </p>
+        <p>For returns after you have confirmed, each seller sets their own rules. Ask the seller:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Can I return the item if it is damaged or not as described?</li>
           <li>How many days do I have to return it?</li>
           <li>Who pays for delivery on a return?</li>
         </ul>
         <p>
-          Check your item when it arrives, before the rider leaves. If a seller refuses to help with a
-          wrong or damaged item, contact U7 with your order reference and we will follow up with them.
+          Check your item when it arrives, before the rider leaves. If a seller refuses to help, contact U7
+          with your order reference and we will follow up with them.
         </p>
       </>
     ),
@@ -70,9 +76,9 @@ const sections: { id: string; title: string; icon: ReactNode; body: ReactNode }[
     body: (
       <ul className="list-disc space-y-1 pl-5">
         <li>Prefer sellers with the green <strong>Verified seller</strong> badge.</li>
-        <li>For expensive items, choose pickup or cash on delivery so you can see the item first.</li>
-        <li>Do not pay the full amount to an unverified seller before you receive the item.</li>
-        <li>U7 staff will never ask you for your MoMo PIN or to send money to them.</li>
+        <li><strong>Always pay inside U7.</strong> Never pay a seller directly, even if they offer a discount. Money paid outside U7 is not protected.</li>
+        <li>Only tap &ldquo;I received my order&rdquo; after you have the item and have checked it.</li>
+        <li>U7 staff will never ask you for your MoMo PIN, or to send money to them or to a seller.</li>
         <li>Meet in busy public places for pickups, during the day if you can.</li>
         <li>Keep your order reference and any messages with the seller.</li>
       </ul>

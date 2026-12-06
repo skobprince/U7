@@ -3,13 +3,11 @@
 import {
   GHANA_REGIONS,
   MAX_PRODUCT_IMAGES,
-  PAYMENT_METHODS_FOR,
   isCategorySlug,
 } from "./constants";
 import type {
   CategorySlug,
   DeliveryPreference,
-  PaymentMethod,
   StockStatus,
 } from "./types";
 
@@ -53,7 +51,6 @@ export type CheckoutData = {
   customerPhone: string;
   deliveryLocation: string;
   deliveryPreference: DeliveryPreference;
-  paymentMethod: PaymentMethod;
   notes: string | null;
 };
 
@@ -63,7 +60,6 @@ export function validateCheckout(input: Input): ValidationResult<CheckoutData> {
   const customerPhone = normalizePhone(text(input.customerPhone));
   const deliveryLocation = text(input.deliveryLocation);
   const deliveryPreference = text(input.deliveryPreference) as DeliveryPreference;
-  const paymentMethod = text(input.paymentMethod) as PaymentMethod;
   const notes = optionalText(input.notes);
 
   if (customerName.length < 2) errors.customerName = "Enter your full name.";
@@ -85,24 +81,12 @@ export function validateCheckout(input: Input): ValidationResult<CheckoutData> {
     errors.deliveryLocation = "Location is too long (200 characters at most).";
   }
 
-  if (!paymentMethod) {
-    errors.paymentMethod = "Choose how you will pay.";
-  } else if (
-    !errors.deliveryPreference &&
-    !PAYMENT_METHODS_FOR[deliveryPreference].includes(paymentMethod)
-  ) {
-    errors.paymentMethod =
-      deliveryPreference === "pickup"
-        ? "Cash on delivery is not available for pickup."
-        : "Pay at pickup is only for orders you collect yourself.";
-  }
-
   if (notes && notes.length > 500) errors.notes = "Notes must be 500 characters or fewer.";
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    data: { customerName, customerPhone, deliveryLocation, deliveryPreference, paymentMethod, notes },
+    data: { customerName, customerPhone, deliveryLocation, deliveryPreference, notes },
   };
 }
 
@@ -252,9 +236,11 @@ export function validateProduct(
   }
 
   let deliveryFee: number | null = null;
-  if (offersDelivery && deliveryFeeRaw) {
+  if (offersDelivery && !deliveryFeeRaw) {
+    errors.deliveryFee = "Enter your delivery fee (0 for free delivery). Customers pay it upfront on U7.";
+  } else if (offersDelivery) {
     deliveryFee = parseMoney(deliveryFeeRaw);
-    if (deliveryFee === null) errors.deliveryFee = "Enter a fee such as 30, or leave it empty.";
+    if (deliveryFee === null) errors.deliveryFee = "Enter a fee such as 30, or 0 for free delivery.";
     else if (deliveryFee > 10_000) errors.deliveryFee = "Delivery fee is too high.";
   }
   if (offersDelivery && !deliveryAreas) {

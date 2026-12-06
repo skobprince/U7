@@ -5,41 +5,35 @@ import { useActionState, useEffect, useState } from "react";
 import { cartActions, useCart } from "@/components/cart/cart-store";
 import { RadioCard, TextAreaField, TextField, FieldError } from "@/components/forms/fields";
 import { SubmitButton } from "@/components/forms/submit-button";
-import { CartIcon, CheckIcon, PhoneIcon } from "@/components/icons";
-import { ButtonLink, EmptyState, Notice, buttonStyles } from "@/components/ui";
+import { CartIcon, CheckIcon, ShieldIcon } from "@/components/icons";
+import { ButtonLink, EmptyState, Notice } from "@/components/ui";
 import { availablePreferences, groupCartBySeller } from "@/lib/cart";
-import {
-  DELIVERY_PREFERENCE_LABELS,
-  PAYMENT_METHOD_HELP,
-  PAYMENT_METHOD_LABELS,
-  PAYMENT_METHODS_FOR,
-} from "@/lib/constants";
-import { formatCedis, formatPhone, telLink } from "@/lib/format";
-import type { DeliveryPreference, PaymentMethod } from "@/lib/types";
+import { DELIVERY_PREFERENCE_LABELS, PAYMENT_SAFETY_MESSAGE } from "@/lib/constants";
+import { formatCedis } from "@/lib/format";
+import type { DeliveryPreference } from "@/lib/types";
 import { placeOrderAction, type CheckoutState } from "./actions";
 
 const initialState: CheckoutState = { status: "idle" };
 
 export function CheckoutForm({
   defaults,
-  signedIn,
   demo,
+  paymentsReady,
+  testMode,
 }: {
   defaults: { customerName: string; customerPhone: string };
-  signedIn: boolean;
   demo: boolean;
+  paymentsReady: boolean;
+  testMode: boolean;
 }) {
   const lines = useCart();
   const [state, formAction] = useActionState(placeOrderAction, initialState);
   const options = availablePreferences(lines);
   const [chosenPreference, setPreference] = useState<DeliveryPreference | null>(null);
-  const [chosenPayment, setPayment] = useState<PaymentMethod | null>(null);
 
   // Fall back to a valid choice if the cart changes.
   const preference =
     chosenPreference && options.includes(chosenPreference) ? chosenPreference : (options[0] ?? null);
-  const paymentOptions = preference ? PAYMENT_METHODS_FOR[preference] : [];
-  const payment = chosenPayment && paymentOptions.includes(chosenPayment) ? chosenPayment : null;
 
   useEffect(() => {
     if (state.status === "success") {
@@ -49,7 +43,7 @@ export function CheckoutForm({
   }, [state]);
 
   if (state.status === "success") {
-    return <OrderConfirmation state={state} signedIn={signedIn} />;
+    return <DemoConfirmation state={state} />;
   }
 
   if (lines.length === 0) {
@@ -67,6 +61,7 @@ export function CheckoutForm({
   const groups = groupCartBySeller(lines, preference);
   const grandTotal = groups.reduce((sum, g) => sum + g.total, 0);
   const anyUnknownFee = groups.some((g) => g.deliveryFee === null);
+  const blocked = !paymentsReady || anyUnknownFee || options.length === 0;
   const errors = state.errors ?? {};
   const values = state.values ?? {};
 
@@ -80,7 +75,7 @@ export function CheckoutForm({
 
       <div className="space-y-6">
         {state.status === "error" && state.message ? (
-          <Notice tone="error" title="Your order was not sent">
+          <Notice tone="error" title="Your payment was not started">
             {state.message}
           </Notice>
         ) : null}
@@ -104,7 +99,7 @@ export function CheckoutForm({
             placeholder="024 123 4567"
             required
             defaultValue={values.customerPhone ?? defaults.customerPhone}
-            hint="The seller will call this number to confirm your order."
+            hint="The seller may call this number about your order."
             error={errors.customerPhone}
           />
         </fieldset>
@@ -159,26 +154,16 @@ export function CheckoutForm({
         </fieldset>
 
         <fieldset className="space-y-4 rounded-2xl border border-line bg-white p-5">
-          <legend className="px-1 text-lg font-semibold">3. How you will pay</legend>
-          <Notice tone="warning" title="Payment is arranged with the seller">
-            U7 does not take any payment. Choose how you would like to pay. The seller will confirm
-            with you by phone first.
-          </Notice>
-          <div className="grid gap-3">
-            {paymentOptions.map((method) => (
-              <RadioCard
-                key={method}
-                name="paymentMethod"
-                value={method}
-                checked={payment === method}
-                onChange={(v) => setPayment(v as PaymentMethod)}
-                title={PAYMENT_METHOD_LABELS[method]}
-                description={PAYMENT_METHOD_HELP[method]}
-                describedById={errors.paymentMethod ? "paymentMethod-error" : undefined}
-              />
-            ))}
-          </div>
-          <FieldError id="paymentMethod" error={errors.paymentMethod} />
+          <legend className="px-1 text-lg font-semibold">3. Pay securely on U7</legend>
+          <p className="flex items-start gap-3 rounded-xl bg-brand-50 p-4 text-sm text-ink/90">
+            <ShieldIcon className="mt-0.5 shrink-0 text-xl text-brand-700" />
+            <span>
+              <strong className="block">{PAYMENT_SAFETY_MESSAGE}</strong>
+              You pay with Mobile Money (MTN, Telecel, AirtelTigo) or a card on the secure Paystack page.
+              The seller is paid only after you tap &ldquo;I received my order&rdquo;, or 3 days after delivery if
+              you do not report a problem.
+            </span>
+          </p>
           <TextAreaField
             id="notes"
             label="Notes for the seller"
@@ -211,7 +196,7 @@ export function CheckoutForm({
               <span>Delivery</span>
               <span>
                 {group.deliveryFee === null
-                  ? "Seller will confirm"
+                  ? "Not set by seller"
                   : group.deliveryFee === 0
                     ? preference === "pickup"
                       ? "Pickup (free)"
@@ -226,37 +211,36 @@ export function CheckoutForm({
           <span>{formatCedis(grandTotal)}</span>
         </p>
         {anyUnknownFee ? (
-          <p className="text-xs text-muted">Plus any delivery fee the seller confirms with you.</p>
+          <Notice tone="warning">
+            A seller has not set a delivery fee for some items, so they cannot be paid for with delivery. Choose
+            pickup, or remove those items.
+          </Notice>
         ) : null}
-        <SubmitButton pendingLabel="Sending your order…" className="w-full">
-          {demo ? "Place demo order" : "Send order request"}
+        {!paymentsReady ? (
+          <Notice tone="warning" title="Payments are not available yet">
+            U7 is still setting up secure payments. Please check back soon.
+          </Notice>
+        ) : null}
+        {testMode ? (
+          <Notice tone="info" title="Test mode">
+            Payments are in Paystack test mode. No real money is taken. Use Paystack&apos;s test card or test
+            Mobile Money number.
+          </Notice>
+        ) : null}
+        <SubmitButton pendingLabel="Opening secure payment…" className="w-full" disabled={blocked}>
+          {demo ? "Place demo order" : `Pay ${formatCedis(grandTotal)} securely`}
         </SubmitButton>
         <p className="text-xs text-muted">
           {demo
             ? "Demo mode: this order will not be saved or sent to a seller."
-            : "You will not be charged. The seller will call you to confirm."}
+            : "You will go to Paystack to pay, then come back to U7."}
         </p>
-        {!signedIn && !demo ? (
-          <p className="text-xs text-muted">
-            <Link href="/sign-in?next=/checkout" className="underline">
-              Sign in
-            </Link>{" "}
-            to see this order later in &ldquo;My orders&rdquo;.
-          </p>
-        ) : null}
       </aside>
     </form>
   );
 }
 
-function OrderConfirmation({
-  state,
-  signedIn,
-}: {
-  state: Extract<CheckoutState, { status: "success" }>;
-  signedIn: boolean;
-}) {
-  const many = state.orders.length > 1;
+function DemoConfirmation({ state }: { state: Extract<CheckoutState, { status: "success" }> }) {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="space-y-3 text-center">
@@ -264,88 +248,23 @@ function OrderConfirmation({
           <CheckIcon />
         </span>
         <h2 className="text-2xl font-bold" tabIndex={-1}>
-          {state.demo ? "Demo order received" : "Your order request has been sent"}
+          Demo order received
         </h2>
-        <p className="text-muted">
-          {many
-            ? `Your cart had items from ${state.orders.length} sellers, so we sent ${state.orders.length} orders.`
-            : "The seller will call you soon to confirm your order."}
-        </p>
       </div>
-
-      {state.demo ? (
-        <Notice tone="warning" title="This was a demo">
-          U7 is running without a database, so this order was not saved and no seller was told about
-          it.
-        </Notice>
-      ) : null}
-
+      <Notice tone="warning" title="This was a demo">
+        U7 is running without a database, so no payment was taken and no seller was told about it. With
+        payments set up, the customer would now pay on Paystack.
+      </Notice>
       <ul className="space-y-3">
         {state.orders.map((order) => (
-          <li key={order.reference} className="space-y-3 rounded-2xl border border-line bg-white p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-semibold">{order.sellerName}</p>
-              <p className="font-mono text-sm">
-                Order reference: <strong>{order.reference}</strong>
-              </p>
-            </div>
-            <dl className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted">Items</dt>
-                <dd>{formatCedis(order.subtotal)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted">Delivery</dt>
-                <dd>
-                  {order.deliveryFee === null
-                    ? "Seller will confirm"
-                    : order.deliveryFee === 0
-                      ? "Free"
-                      : formatCedis(order.deliveryFee)}
-                </dd>
-              </div>
-              <div className="flex justify-between font-semibold">
-                <dt>Total</dt>
-                <dd>{formatCedis(order.total)}</dd>
-              </div>
-            </dl>
-            <a href={telLink(order.sellerPhone)} className={buttonStyles.secondary}>
-              <PhoneIcon /> Call the seller: {formatPhone(order.sellerPhone)}
-            </a>
+          <li key={order.reference} className="flex justify-between gap-2 rounded-2xl border border-line bg-white p-5">
+            <span className="font-semibold">{order.sellerName}</span>
+            <span>{formatCedis(order.total)}</span>
           </li>
         ))}
       </ul>
-
-      <section className="rounded-2xl border border-line bg-white p-5 text-sm">
-        <h3 className="mb-2 font-semibold">What happens next</h3>
-        <ol className="list-decimal space-y-1 pl-5 text-ink/90">
-          <li>The seller calls you to confirm the item, price and delivery details.</li>
-          <li>
-            You pay by <strong>{PAYMENT_METHOD_LABELS[state.paymentMethod]}</strong>.{" "}
-            {PAYMENT_METHOD_HELP[state.paymentMethod]}
-          </li>
-          <li>
-            {state.deliveryPreference === "pickup"
-              ? "You collect your item from the seller."
-              : "The seller delivers your item. Check it before the rider leaves."}
-          </li>
-        </ol>
-        <p className="mt-3 text-muted">
-          Keep your order reference. If you have a problem, see{" "}
-          <Link href="/help#contact" className="underline">
-            how to contact U7
-          </Link>
-          .
-        </p>
-      </section>
-
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex justify-center">
         <ButtonLink href="/products">Continue shopping</ButtonLink>
-        {signedIn && !state.demo ? (
-          <ButtonLink href="/account" variant="secondary">
-            View my orders
-          </ButtonLink>
-        ) : null}
       </div>
     </div>
   );

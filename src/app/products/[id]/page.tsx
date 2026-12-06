@@ -8,7 +8,7 @@ import { ProductGrid } from "@/components/product-card";
 import { SellerContactButtons } from "@/components/seller-contact";
 import { Container, Notice } from "@/components/ui";
 import { VerificationBadge } from "@/components/verification-badge";
-import { STOCK_LABELS, getCategory } from "@/lib/constants";
+import { PAYMENT_SAFETY_MESSAGE, STOCK_LABELS, getCategory } from "@/lib/constants";
 import { getProduct, listSellerProducts } from "@/lib/data/catalog";
 import { formatCedis, sellerLocation } from "@/lib/format";
 
@@ -153,9 +153,8 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             />
           </section>
 
-          <Notice tone="info" title="No payment is taken on U7">
-            Pay the seller directly with Mobile Money, cash on delivery or at pickup. Never send money
-            to anyone who contacts you claiming to be from U7.{" "}
+          <Notice tone="info" title="Pay safely on U7">
+            {PAYMENT_SAFETY_MESSAGE}{" "}
             <Link href="/help#safety" className="font-semibold underline">
               Safety tips
             </Link>

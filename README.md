@@ -5,8 +5,9 @@ version focuses on trust and clarity: prices in Ghana cedis (GH₵), delivery an
 every product, clear seller verification, and an easy way to call, WhatsApp or send an order
 request to the seller.
 
-U7 does **not** process payments. Customers choose Mobile Money, cash on delivery or pay at
-pickup, and arrange payment directly with the seller.
+Customers **pay inside U7** with Mobile Money or a card (through [Paystack](https://paystack.com)).
+U7 holds the money in escrow and pays the seller only after the customer confirms they received
+the order, or 3 days after delivery if no problem is reported.
 
 ## Features
 
@@ -15,8 +16,9 @@ pickup, and arrange payment directly with the seller.
 - Browse and search products; filter by category, seller region and verified sellers; sort by price or newest
 - Product pages with photos, price, stock, delivery and pickup details, seller info, and call/WhatsApp buttons
 - Cart with items from several sellers (one order request per seller)
-- Checkout with name, phone (Ghana format), location, delivery or pickup, and payment choice
-- Order confirmation with an order reference and next steps
+- Checkout (signed in) with name, phone (Ghana format), location, and delivery or pickup, then secure payment on Paystack (MoMo or card)
+- Payment confirmation with order references and next steps
+- "I received my order" (releases the money to the seller) and "Report a problem" (keeps it on hold for U7 to review)
 - "My orders" page for signed-in customers
 - Help page: ordering, payment, delivery, returns, safety, verification and contact
 
@@ -26,11 +28,13 @@ pickup, and arrange payment directly with the seller.
 - Add, edit and remove listings: name, description, price in GH₵, category, up to 5 photos, stock status, delivery and pickup details
 - Upload business documents (registration certificate, TIN, owner's ID; PDF or photo, private)
 - Ask U7 to verify the business once a registration document is uploaded (the badge appears only after an admin approves)
-- See incoming order requests and update their status
+- See paid orders, confirm them, mark them delivered, or cancel and refund
+- Add a Mobile Money payout account; see what they will receive after the payment fee
 
 **Admins**
 - Review sellers and open their business documents: approve, reject (with a note) or remove a verified badge
 - Hide a listing (with a reason the seller can see) or show it again
+- Payments tab: money on hold, problem reports (pay the seller or refund the customer), and payouts or refunds that need a retry
 - Admin pages return "not found" to everyone else, and the database rejects admin actions from non-admins
 
 ## Technology
@@ -38,6 +42,7 @@ pickup, and arrange payment directly with the seller.
 - [Next.js 16](https://nextjs.org) (App Router, Server Actions), React 19, TypeScript
 - Tailwind CSS 4
 - [Supabase](https://supabase.com): Postgres, Auth, Storage and Row Level Security
+- [Paystack](https://paystack.com): payments (MoMo and cards), refunds and payouts to sellers' MoMo wallets
 - Hosted on [Cloudflare Workers](https://workers.cloudflare.com) with the OpenNext adapter: https://u7.skobprince.workers.dev
 
 ## Run it locally in demo mode (no database)
@@ -76,8 +81,9 @@ Fill in the values from **Project Settings → API** (or the **Connect** button)
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | The publishable key (`sb_publishable_…`). On older projects, use the **anon** key. (`NEXT_PUBLIC_SUPABASE_ANON_KEY` is also accepted.) |
 | `NEXT_PUBLIC_SITE_URL` | No | Public site address, used in confirmation emails if the request has no `Origin` header |
 
-These keys are safe in the browser because Row Level Security protects the data. **U7 does not
-use the service role (secret) key.** Do not add it to this app.
+These keys are safe in the browser because Row Level Security protects the data. Never put a
+secret key in a `NEXT_PUBLIC_` variable. The Supabase secret key is only needed for payments (see
+below) and is set as a server-only secret.
 
 Restart `npm run dev` after changing `.env.local`. `NEXT_PUBLIC_` values are built into the app,
 so set them **before** running `npm run build`.
@@ -90,6 +96,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 2. `20261130000100_storage.sql`: the public `product-images` bucket and upload rules
 3. `20261201000000_harden_updated_at.sql`: a small security fix flagged by Supabase's security advisor
 4. `20261205000000_seller_documents.sql`: private business documents for seller verification (table, private `seller-documents` bucket, and the rule that a business registration document is needed before asking for verification)
+5. `20261206000000_escrow_payments.sql`: in-app escrow payments (payments table, escrow and payout fields on orders, seller payout accounts, and the checkout, release, dispute, refund and payout functions). It also switches off the old pay-the-seller checkout.
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):
@@ -134,6 +141,58 @@ where id = (select id from auth.users where email = 'you@example.com');
 ```
 
 Sign out and in again. "Admin" now appears in your account menu, and `/admin` opens.
+
+## Set up payments (Paystack escrow)
+
+Without these secrets, the shop works but checkout says "Payments are not available yet".
+
+### 1. Paystack
+
+1. Create an account at https://paystack.com (choose Ghana). Test mode works straight away. Live
+   payments need your business verified by Paystack.
+2. **Settings → API Keys & Webhooks**: copy the **Secret key** (`sk_test_…` for testing).
+3. On the same page, set **Webhook URL** to `https://YOUR-DOMAIN/api/paystack/webhook`.
+4. **Settings → Preferences → Transfers**: turn off **OTP for transfers**, so U7 can pay sellers
+   automatically. Seller payouts come from your Paystack balance.
+
+### 2. Supabase secret key
+
+**Project Settings → API Keys → Secret keys**: create one (`sb_secret_…`). The server uses it only
+for payment steps that have no signed-in user (webhooks and the scheduled job), and to save
+sellers' payout details after Paystack checks them.
+
+### 3. Add the secrets
+
+In Cloudflare: open the Worker → **Settings → Variables and secrets** (the runtime section, not
+Build) → **Add** → type **Secret**:
+
+| Name | Value |
+| --- | --- |
+| `PAYSTACK_SECRET_KEY` | `sk_test_…` or `sk_live_…` |
+| `SUPABASE_SECRET_KEY` | `sb_secret_…` |
+| `CRON_SECRET` | any long random string |
+
+For local development, put the same names in `.env.local`. **Never** prefix them with
+`NEXT_PUBLIC_`, and never commit them.
+
+### How the money moves
+
+1. Checkout creates one Paystack payment for the cart and one order per seller ("Not paid").
+2. Paystack confirms the payment (callback page and webhook). The server checks the amount with
+   Paystack, then every order is **held**. Sellers only see orders once they are paid.
+3. The seller confirms and marks the order delivered.
+4. The customer taps **I received my order**, or 3 days pass after delivery with no problem report:
+   the order is **released** and the seller is paid to their MoMo wallet, minus their share of the
+   Paystack fee.
+5. If the customer reports a problem, the money stays on hold until an admin pays the seller or
+   refunds the customer. If the seller cancels a paid order, the customer is refunded in full.
+
+A Cloudflare cron trigger (every 10 minutes, see `worker.ts` and `wrangler.jsonc`) releases orders
+after 3 days, cancels orders not paid within 2 hours, catches missed webhooks, and retries failed
+payouts and refunds.
+
+Holding customers' money for other businesses may need approval from the Bank of Ghana or a
+licensed partner. Get legal advice before taking live payments.
 
 ## Host on Cloudflare Workers
 
@@ -207,7 +266,9 @@ binding (`IMAGES`).
   - Sellers can create and change only their own profile and products.
   - Customers can read only their own orders; sellers can read and update only orders sent to their shop.
 - **Column grants** stop sellers from changing protected fields even on their own rows: verification status, "featured", "hidden", and order totals. Users cannot change their own role.
-- **Orders** are created only through the `place_order()` database function. It takes prices, delivery fees and stock from the database (never from the browser), checks the Ghana phone number and delivery/payment choices, and creates one order per seller.
+- **Orders** are created only through the `start_checkout()` database function. It takes prices, delivery fees and stock from the database (never from the browser), checks the Ghana phone number and delivery choice, and creates one order per seller.
+- **Payments**: an order is marked paid only after the server asks Paystack and the amount matches exactly. Webhooks are checked with Paystack's signature and then re-checked with Paystack. The functions that hold, release, refund and pay out money can only be called by the server with the Supabase secret key. Customers can only confirm or dispute their own orders; sellers can only confirm, deliver or cancel their own paid orders; only admins can resolve disputes.
+- **Payout accounts** are written only by the server after Paystack accepts the Mobile Money details, so a seller cannot point payouts somewhere unchecked.
 - **Admin actions** (`admin_review_seller`, `admin_set_product_hidden`) check `is_admin()` inside the database. The app also checks in each page and Server Action.
 - **Photos** upload to Supabase Storage. Users can write only to their own folder (`product-images/<user id>/`), and the app accepts only photo links from that folder.
 - **Business documents** are in a private bucket. Only the seller who uploaded them and admins can read them, through links that expire after 10 minutes. They cannot be deleted while a review is pending or after approval.
@@ -235,6 +296,8 @@ src/
     cart.ts               Cart totals and delivery fee rules
     sample-data.ts        Sample sellers and products
   proxy.ts                Refreshes the login session on each request
+  lib/payments/           Paystack client and escrow steps (server only)
+worker.ts                 Cloudflare Worker entry (app + scheduled escrow jobs)
 supabase/
   migrations/             Database schema, policies and functions
   seed.sql                Sample data (generated)
@@ -244,7 +307,8 @@ scripts/                  Seed generator and DB test runner
 
 ## Known limits of this early version
 
-- No online payments. Payment is arranged between customer and seller.
+- Seller payouts go to Mobile Money only (no bank accounts yet).
+- U7 takes no commission. The Paystack fee is deducted from the seller's payout. On refunds, Paystack does not return its fee, so U7 bears it.
 - No delivery tracking or courier integration.
 - Sample products have no photos and show a placeholder. Real sellers upload photos.
 - Product search matches name and description only. Results are capped at 60 (no pagination yet).

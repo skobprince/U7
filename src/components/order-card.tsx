@@ -1,6 +1,11 @@
-import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, DELIVERY_PREFERENCE_LABELS } from "@/lib/constants";
+import {
+  DELIVERY_PREFERENCE_LABELS,
+  ESCROW_STATUS_LABELS,
+  ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+} from "@/lib/constants";
 import { formatCedis, formatDate } from "@/lib/format";
-import type { Order, OrderStatus } from "@/lib/types";
+import type { EscrowStatus, Order, OrderStatus } from "@/lib/types";
 import type { ReactNode } from "react";
 
 const STATUS_TONES: Record<OrderStatus, string> = {
@@ -18,7 +23,26 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   );
 }
 
-/** Order summary used on "My orders" and in the seller dashboard. */
+const ESCROW_TONES: Record<EscrowStatus, string> = {
+  unpaid: "bg-gray-100 text-muted",
+  held: "bg-brand-50 text-brand-800",
+  disputed: "bg-red-50 text-red-800",
+  released: "bg-brand-100 text-brand-800",
+  refund_pending: "bg-sky-50 text-sky-900",
+  refunding: "bg-sky-50 text-sky-900",
+  refunded: "bg-sky-100 text-sky-900",
+  cancelled: "bg-gray-100 text-muted",
+};
+
+export function EscrowBadge({ status }: { status: EscrowStatus }) {
+  return (
+    <span className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ${ESCROW_TONES[status]}`}>
+      {ESCROW_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** Order summary used on "My orders", the seller dashboard and the admin page. */
 export function OrderCard({
   order,
   heading,
@@ -58,6 +82,23 @@ export function OrderCard({
         </span>
         <span className="font-semibold">Total {formatCedis(order.total)}</span>
       </div>
+      {order.paymentMethod === "in_app" ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <EscrowBadge status={order.escrowStatus} />
+          {order.deliveredAt && order.escrowStatus === "held" ? (
+            <span className="text-muted">Delivered {formatDate(order.deliveredAt)}</span>
+          ) : null}
+        </div>
+      ) : null}
+      {order.disputeReason && (order.escrowStatus === "disputed" || order.resolutionNote) ? (
+        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900">
+          <span className="font-semibold">Problem reported: </span>
+          {order.disputeReason}
+        </p>
+      ) : null}
+      {order.resolutionNote && order.escrowStatus !== "held" ? (
+        <p className="text-sm text-muted">U7 note: {order.resolutionNote}</p>
+      ) : null}
       {details}
       {actions}
     </article>

@@ -106,5 +106,18 @@ export function toOrder(row: Row): Order {
     status: row.status,
     createdAt: row.created_at,
     items: (row.items ?? []).map(toOrderItem),
+    escrowStatus: row.escrow_status ?? "unpaid",
+    feeAmount: numOrNull(row.fee_amount),
+    payoutAmount: numOrNull(row.payout_amount),
+    payoutStatus: row.payout_status ?? "not_due",
+    payoutError: row.payout_error ?? null,
+    paidAt: row.paid_at ?? null,
+    deliveredAt: row.delivered_at ?? null,
+    releasedAt: row.released_at ?? null,
+    refundedAt: row.refunded_at ?? null,
+    refundError: row.refund_error ?? null,
+    disputedAt: row.disputed_at ?? null,
+    disputeReason: row.dispute_reason ?? null,
+    resolutionNote: row.resolution_note ?? null,
   };
 }

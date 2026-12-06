@@ -12,7 +12,18 @@ export type CategorySlug =
 export type VerificationStatus = "unverified" | "pending" | "verified" | "rejected";
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 export type DeliveryPreference = "delivery" | "pickup";
-export type PaymentMethod = "mobile_money" | "cash_on_delivery" | "pay_on_pickup";
+/** "in_app" = paid on U7 and held in escrow. The others are from before escrow. */
+export type PaymentMethod = "in_app" | "mobile_money" | "cash_on_delivery" | "pay_on_pickup";
+export type EscrowStatus =
+  | "unpaid"
+  | "held"
+  | "disputed"
+  | "released"
+  | "refund_pending"
+  | "refunding"
+  | "refunded"
+  | "cancelled";
+export type PayoutStatus = "not_due" | "pending" | "waiting_for_account" | "processing" | "paid" | "failed";
 export type OrderStatus = "new" | "confirmed" | "completed" | "cancelled";
 export type UserRole = "customer" | "seller" | "admin";
 
@@ -91,6 +102,19 @@ export type Order = {
   status: OrderStatus;
   createdAt: string;
   items: OrderItem[];
+  escrowStatus: EscrowStatus;
+  feeAmount: number | null;
+  payoutAmount: number | null;
+  payoutStatus: PayoutStatus;
+  payoutError: string | null;
+  paidAt: string | null;
+  deliveredAt: string | null;
+  releasedAt: string | null;
+  refundedAt: string | null;
+  refundError: string | null;
+  disputedAt: string | null;
+  disputeReason: string | null;
+  resolutionNote: string | null;
 };
 
 /** What the customer sees right after placing an order (one per seller). */

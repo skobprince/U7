@@ -13,6 +13,7 @@ export function SubmitButton({
   name,
   value,
   formAction,
+  disabled = false,
 }: {
   children: ReactNode;
   pendingLabel?: string;
@@ -21,6 +22,7 @@ export function SubmitButton({
   name?: string;
   value?: string;
   formAction?: (formData: FormData) => void | Promise<void>;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
@@ -29,8 +31,8 @@ export function SubmitButton({
       name={name}
       value={value}
       formAction={formAction}
-      disabled={pending}
-      aria-disabled={pending}
+      disabled={pending || disabled}
+      aria-disabled={pending || disabled}
       className={cn(buttonStyles[variant], className)}
     >
       {pending ? (

@@ -117,10 +117,10 @@ export function ProductForm({
               <TextField
                 id="deliveryFee"
                 label="Delivery fee (GH₵)"
-                optional
+                required
                 inputMode="decimal"
                 placeholder="30"
-                hint="Use 0 for free delivery. Leave empty if it depends on the location."
+                hint="Customers pay this upfront on U7. Use 0 for free delivery."
                 defaultValue={v.deliveryFee ?? (product?.deliveryFee != null ? String(product.deliveryFee) : "")}
                 error={errors.deliveryFee}
               />
