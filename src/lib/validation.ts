@@ -166,7 +166,32 @@ export type ProductFormData = {
   deliveryTime: string | null;
   offersPickup: boolean;
   pickupLocation: string | null;
+  sizes: string[];
+  colours: string[];
 };
+
+export const MAX_OPTIONS = 30;
+export const MAX_OPTION_LENGTH = 30;
+
+/**
+ * Turns "S, M, L" (commas or new lines) into ["S", "M", "L"]: trims spaces,
+ * drops empty entries and repeats (ignoring capital letters).
+ * Returns null if there are too many options or one is too long.
+ */
+export function parseOptionList(value: string): string[] | null {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const raw of value.split(/[,\n]/)) {
+    const option = raw.replace(/\s+/g, " ").trim();
+    if (!option) continue;
+    if (option.length > MAX_OPTION_LENGTH) return null;
+    const key = option.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(option);
+  }
+  return list.length > MAX_OPTIONS ? null : list;
+}
 
 const STOCK_STATUSES: StockStatus[] = ["in_stock", "low_stock", "out_of_stock"];
 
@@ -209,6 +234,8 @@ export function validateProduct(
   const deliveryTime = optionalText(input.deliveryTime);
   const pickupLocation = optionalText(input.pickupLocation);
   const images = parseImages(input.images);
+  const sizes = parseOptionList(text(input.sizes));
+  const colours = parseOptionList(text(input.colours));
 
   if (name.length < 3) errors.name = "Enter a product name (at least 3 characters).";
   else if (name.length > 120) errors.name = "Product name is too long (120 characters at most).";
@@ -254,6 +281,10 @@ export function validateProduct(
   }
   if (pickupLocation && pickupLocation.length > 200) errors.pickupLocation = "Too long (200 characters at most).";
 
+  const optionError = `Use up to ${MAX_OPTIONS} options of up to ${MAX_OPTION_LENGTH} characters, separated by commas.`;
+  if (sizes === null) errors.sizes = optionError;
+  if (colours === null) errors.colours = optionError;
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -270,6 +301,8 @@ export function validateProduct(
       deliveryTime: offersDelivery ? deliveryTime : null,
       offersPickup,
       pickupLocation: offersPickup ? pickupLocation : null,
+      sizes: sizes!,
+      colours: colours!,
     },
   };
 }

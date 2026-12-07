@@ -30,7 +30,13 @@ export type CheckoutState =
       deliveryPreference: DeliveryPreference;
     };
 
-type RequestedItem = { productId: string; quantity: number };
+type RequestedItem = { productId: string; quantity: number; size: string | null; colour: string | null };
+
+function optionValue(value: unknown): string | null | undefined {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "string" || value.length > 30) return undefined; // invalid
+  return value;
+}
 
 function parseItems(raw: FormDataEntryValue | null): RequestedItem[] | null {
   if (typeof raw !== "string") return null;
@@ -40,15 +46,19 @@ function parseItems(raw: FormDataEntryValue | null): RequestedItem[] | null {
     const items = parsed.map((item) => ({
       productId: String(item?.productId ?? ""),
       quantity: Number(item?.quantity),
+      size: optionValue(item?.size),
+      colour: optionValue(item?.colour),
     }));
     const valid = items.every(
       (i) =>
         UUID_PATTERN.test(i.productId) &&
         Number.isInteger(i.quantity) &&
         i.quantity >= 1 &&
-        i.quantity <= MAX_CART_QUANTITY,
+        i.quantity <= MAX_CART_QUANTITY &&
+        i.size !== undefined &&
+        i.colour !== undefined,
     );
-    return valid ? items : null;
+    return valid ? (items as RequestedItem[]) : null;
   } catch {
     return null;
   }
@@ -86,6 +96,11 @@ export async function placeOrderAction(
       if (!p || p.stockStatus === "out_of_stock") {
         return { status: "error", message: "One or more items are no longer available. Please check your cart.", values };
       }
+      const sizeOk = p.sizes.length > 0 ? item.size !== null && p.sizes.includes(item.size) : item.size === null;
+      const colourOk = p.colours.length > 0 ? item.colour !== null && p.colours.includes(item.colour) : item.colour === null;
+      if (!sizeOk || !colourOk) {
+        return { status: "error", message: `Please choose an available size and colour for "${p.name}".`, values };
+      }
       if (data.deliveryPreference === "delivery" && !p.offersDelivery) {
         return { status: "error", message: `"${p.name}" is pickup only. Choose pickup or remove it.`, values };
       }
@@ -95,6 +110,8 @@ export async function placeOrderAction(
       lines.push({
         productId: p.id,
         quantity: item.quantity,
+        size: item.size,
+        colour: item.colour,
         name: p.name,
         price: p.price,
         image: p.images[0] ?? null,
@@ -141,7 +158,7 @@ export async function placeOrderAction(
     p_delivery_location: data.deliveryLocation,
     p_delivery_preference: data.deliveryPreference,
     p_notes: data.notes,
-    p_items: items.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
+    p_items: items.map((i) => ({ product_id: i.productId, quantity: i.quantity, size: i.size, colour: i.colour })),
   });
 
   if (error) {

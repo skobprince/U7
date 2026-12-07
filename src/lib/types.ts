@@ -69,6 +69,10 @@ export type Product = {
   deliveryTime: string | null;
   offersPickup: boolean;
   pickupLocation: string | null;
+  /** Sizes the customer chooses from (empty = no size choice). */
+  sizes: string[];
+  /** Colours the customer chooses from (empty = no colour choice). */
+  colours: string[];
   isFeatured: boolean;
   isHidden: boolean;
   hiddenReason: string | null;
@@ -83,6 +87,8 @@ export type OrderItem = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  size: string | null;
+  colour: string | null;
 };
 
 export type Order = {

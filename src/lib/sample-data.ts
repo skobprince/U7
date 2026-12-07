@@ -116,12 +116,16 @@ export const SAMPLE_SELLERS: Seller[] = [
   },
 ];
 
-type ProductInput = Omit<Product, "isHidden" | "hiddenReason" | "images"> & {
+type ProductInput = Omit<Product, "isHidden" | "hiddenReason" | "images" | "sizes" | "colours"> & {
   images?: string[];
+  sizes?: string[];
+  colours?: string[];
 };
 
 const p = (input: ProductInput): Product => ({
   images: [],
+  sizes: [],
+  colours: [],
   isHidden: false,
   hiddenReason: null,
   ...input,
@@ -172,7 +176,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     sellerId: S[1],
     name: "Ankara wrap dress",
     description:
-      "Knee-length wrap dress in 100% cotton ankara print. Sizes 8 to 18. Tell us your size in the order notes.",
+      "Knee-length wrap dress in 100% cotton ankara print. Choose your size below.",
     price: 280,
     categorySlug: "clothing-shoes-bags",
     stockStatus: "in_stock",
@@ -183,6 +187,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     offersPickup: true,
     pickupLocation: "Makola Market, Kojo Thompson Road",
     isFeatured: true,
+    sizes: ["8", "10", "12", "14", "16", "18"],
     createdAt: day(12),
   }),
   p({
@@ -200,6 +205,8 @@ export const SAMPLE_PRODUCTS: Product[] = [
     offersPickup: true,
     pickupLocation: "Makola Market, Kojo Thompson Road",
     isFeatured: false,
+    sizes: ["S", "M", "L", "XL", "XXL"],
+    colours: ["Blue print", "Red print", "Green print"],
     createdAt: day(11),
   }),
   p({
@@ -218,6 +225,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     offersPickup: true,
     pickupLocation: "Makola Market, Kojo Thompson Road",
     isFeatured: false,
+    sizes: ["39", "40", "41", "42", "43", "44", "45", "46"],
     createdAt: day(8),
   }),
   p({
@@ -235,6 +243,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     offersPickup: false,
     pickupLocation: null,
     isFeatured: false,
+    colours: ["Black", "Cream"],
     createdAt: day(7),
   }),
 
@@ -327,6 +336,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     offersPickup: true,
     pickupLocation: "Oxford Street, Osu",
     isFeatured: true,
+    colours: ["Black", "Blue"],
     createdAt: day(15),
   }),
   p({
@@ -467,6 +477,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     offersPickup: true,
     pickupLocation: "Near Kotokuraba Market, Cape Coast",
     isFeatured: false,
+    colours: ["Black", "Navy blue", "Grey"],
     createdAt: day(9),
   }),
 

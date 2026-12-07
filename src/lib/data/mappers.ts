@@ -64,6 +64,8 @@ export function toProduct(row: Row): Product {
     deliveryTime: row.delivery_time,
     offersPickup: row.offers_pickup,
     pickupLocation: row.pickup_location,
+    sizes: row.sizes ?? [],
+    colours: row.colours ?? [],
     isFeatured: row.is_featured,
     isHidden: row.is_hidden,
     hiddenReason: row.hidden_reason,
@@ -82,11 +84,13 @@ function toOrderItem(row: Row): OrderItem {
     unitPrice: num(row.unit_price),
     quantity: row.quantity,
     lineTotal: num(row.line_total),
+    size: row.size ?? null,
+    colour: row.colour ?? null,
   };
 }
 
 export const ORDER_COLUMNS =
-  "*, seller:sellers(business_name), items:order_items(product_id, product_name, unit_price, quantity, line_total)";
+  "*, seller:sellers(business_name), items:order_items(*)";
 
 export function toOrder(row: Row): Order {
   return {

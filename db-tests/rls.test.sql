@@ -196,4 +196,24 @@ select pg_temp.expect_count($$select * from run_escrow_maintenance() where relea
 reset role;
 select pg_temp.expect_count(format('select * from orders o join payments p on p.id=o.payment_id where p.reference=%L and o.escrow_status=%L', :'pay3', 'cancelled'), 1, 'unpaid order cancelled');
 
+-- ===== product options (sizes and colours)
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+update products set sizes = array['S','M','L'], colours = array['Red','Blue'] where name = 'Kofi blender';
+select pg_temp.expect_fail($$update products set sizes = array['   '] where name = 'Kofi blender'$$, 'blank size option');
+select pg_temp.expect_fail($$update products set colours = array['This colour name is far too long to show'] where name = 'Kofi blender'$$, 'option too long');
+reset role;
+select id as blender from products where name = 'Kofi blender' \gset
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select pg_temp.expect_fail(format('select * from start_checkout(%L,%L,%L,%L,null,%L)', 'Ama','0241234567','Adum','delivery', json_build_array(json_build_object('product_id', :'blender', 'quantity', 1))), 'checkout without a size');
+select pg_temp.expect_fail(format('select * from start_checkout(%L,%L,%L,%L,null,%L)', 'Ama','0241234567','Adum','delivery', json_build_array(json_build_object('product_id', :'blender', 'quantity', 1, 'size', 'XXL', 'colour', 'Red'))), 'checkout with a size the seller does not offer');
+select pg_temp.expect_fail(format('select * from start_checkout(%L,%L,%L,%L,null,%L)', 'Ama','0241234567','Adum','delivery', json_build_array(json_build_object('product_id', :'blender', 'quantity', 1, 'size', 'M'))), 'checkout without a colour');
+select pg_temp.expect_fail(format('select * from start_checkout(%L,%L,%L,%L,null,%L)', 'Ama','0241234567','Adum','delivery', json_build_array(json_build_object('product_id', 'b0000000-0000-4000-8000-000000000012', 'quantity', 1, 'size', 'M'))), 'size on a product without sizes');
+select payment_reference as pay4 from start_checkout('Ama','0241234567','Adum','delivery',null,
+  json_build_array(json_build_object('product_id', :'blender', 'quantity', 1, 'size', 'M', 'colour', 'Red'),
+                   json_build_object('product_id', :'blender', 'quantity', 2, 'size', 'L', 'colour', 'Blue'),
+                   json_build_object('product_id', :'blender', 'quantity', 1, 'size', 'M', 'colour', 'Red'))::jsonb) \gset
+select pg_temp.expect_count(format('select * from order_items i join orders o on o.id=i.order_id join payments p on p.id=o.payment_id where p.reference=%L and ((i.size=%L and i.colour=%L and i.quantity=2) or (i.size=%L and i.colour=%L and i.quantity=2))', :'pay4', 'M', 'Red', 'L', 'Blue'), 2, 'each size and colour saved as its own line');
+select pg_temp.expect_count(format('select * from payments where reference=%L and amount=1220', :'pay4'), 1, 'total covers all lines (4 x 300 + 20)');
+reset role;
+
 select 'ALL RLS TESTS PASSED';

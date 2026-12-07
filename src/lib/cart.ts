@@ -5,6 +5,9 @@ import type { DeliveryPreference } from "./types";
 export type CartLine = {
   productId: string;
   quantity: number;
+  /** The size and colour the customer picked (null if the product has none). */
+  size?: string | null;
+  colour?: string | null;
   // Snapshot for display. Prices are checked again when the order is placed.
   name: string;
   price: number;
@@ -16,6 +19,18 @@ export type CartLine = {
   offersPickup: boolean;
   deliveryFee: number | null;
 };
+
+/** The same product in another size or colour is a separate cart line. */
+export function cartLineKey(line: Pick<CartLine, "productId" | "size" | "colour">): string {
+  return `${line.productId}|${line.size ?? ""}|${line.colour ?? ""}`;
+}
+
+/** "Size M · Colour Red", or "" if there are no options. */
+export function describeOptions(line: { size?: string | null; colour?: string | null }): string {
+  return [line.size ? `Size ${line.size}` : null, line.colour ? `Colour ${line.colour}` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export type SellerGroup = {
   sellerId: string;

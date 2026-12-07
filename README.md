@@ -15,6 +15,7 @@ the order, or 3 days after delivery if no problem is reported.
 - Home page with search, categories, featured products and a "Sell on U7" link
 - Browse and search products; filter by category, seller region and verified sellers; sort by price or newest
 - Product pages with photos, price, stock, delivery and pickup details, seller info, and call/WhatsApp buttons
+- Size and colour buttons when the seller offers them (no typing); each size and colour is its own cart line
 - Cart with items from several sellers (one order request per seller)
 - Checkout (signed in) with name, phone (Ghana format), location, and delivery or pickup, then secure payment on Paystack (MoMo or card)
 - Payment confirmation with order references and next steps
@@ -25,7 +26,7 @@ the order, or 3 days after delivery if no problem is reported.
 **Sellers**
 - Sign up and sign in (email and password)
 - Seller profile: business name, description, phone, WhatsApp, email, region, town and area
-- Add, edit and remove listings: name, description, price in GH₵, category, up to 5 photos, stock status, delivery and pickup details
+- Add, edit and remove listings: name, description, price in GH₵, category, sizes and colours (with quick-fill presets), up to 5 photos, stock status, delivery and pickup details
 - Upload business documents (registration certificate, TIN, owner's ID; PDF or photo, private)
 - Ask U7 to verify the business once a registration document is uploaded (the badge appears only after an admin approves)
 - See paid orders, confirm them, mark them delivered, or cancel and refund
@@ -97,6 +98,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 3. `20261201000000_harden_updated_at.sql`: a small security fix flagged by Supabase's security advisor
 4. `20261205000000_seller_documents.sql`: private business documents for seller verification (table, private `seller-documents` bucket, and the rule that a business registration document is needed before asking for verification)
 5. `20261206000000_escrow_payments.sql`: in-app escrow payments (payments table, escrow and payout fields on orders, seller payout accounts, and the checkout, release, dispute, refund and payout functions). It also switches off the old pay-the-seller checkout.
+6. `20261207000000_product_options.sql`: sizes and colours on products. Customers pick them on the product page, they are saved on each order item, and checkout rejects a missing or unknown choice.
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):

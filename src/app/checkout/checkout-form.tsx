@@ -7,7 +7,7 @@ import { RadioCard, TextAreaField, TextField, FieldError } from "@/components/fo
 import { SubmitButton } from "@/components/forms/submit-button";
 import { CartIcon, CheckIcon, ShieldIcon } from "@/components/icons";
 import { ButtonLink, EmptyState, Notice } from "@/components/ui";
-import { availablePreferences, groupCartBySeller } from "@/lib/cart";
+import { availablePreferences, cartLineKey, describeOptions, groupCartBySeller } from "@/lib/cart";
 import { DELIVERY_PREFERENCE_LABELS, PAYMENT_SAFETY_MESSAGE } from "@/lib/constants";
 import { formatCedis } from "@/lib/format";
 import type { DeliveryPreference } from "@/lib/types";
@@ -70,7 +70,9 @@ export function CheckoutForm({
       <input
         type="hidden"
         name="items"
-        value={JSON.stringify(lines.map((l) => ({ productId: l.productId, quantity: l.quantity })))}
+        value={JSON.stringify(
+          lines.map((l) => ({ productId: l.productId, quantity: l.quantity, size: l.size ?? null, colour: l.colour ?? null })),
+        )}
       />
 
       <div className="space-y-6">
@@ -184,9 +186,10 @@ export function CheckoutForm({
             <p className="font-semibold">{group.sellerName}</p>
             <ul className="space-y-1 text-muted">
               {group.lines.map((line) => (
-                <li key={line.productId} className="flex justify-between gap-2">
+                <li key={cartLineKey(line)} className="flex justify-between gap-2">
                   <span>
                     {line.quantity} × {line.name}
+                    {describeOptions(line) ? <span className="block text-xs">{describeOptions(line)}</span> : null}
                   </span>
                   <span className="shrink-0">{formatCedis(line.price * line.quantity)}</span>
                 </li>

@@ -54,6 +54,8 @@ const products = SAMPLE_PRODUCTS.map((p) =>
     p.pickupLocation,
     p.isFeatured,
     p.createdAt,
+    p.sizes,
+    p.colours,
   ]),
 ).join(",\n");
 
@@ -75,7 +77,7 @@ where verification_status = 'pending' and verification_requested_at is null and 
 insert into public.products (
   id, seller_id, name, description, price, category_slug, images, stock_status,
   offers_delivery, delivery_fee, delivery_areas, delivery_time, offers_pickup,
-  pickup_location, is_featured, created_at
+  pickup_location, is_featured, created_at, sizes, colours
 ) values
 ${products}
 on conflict (id) do nothing;

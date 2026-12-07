@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { groupCartBySeller } from "@/lib/cart";
+import { cartLineKey, describeOptions, groupCartBySeller } from "@/lib/cart";
 import { MAX_CART_QUANTITY, PAYMENT_SAFETY_MESSAGE } from "@/lib/constants";
 import { formatCedis } from "@/lib/format";
 import type { CategorySlug } from "@/lib/types";
@@ -48,7 +48,7 @@ export function CartView() {
             </h2>
             <ul className="divide-y divide-line">
               {group.lines.map((line) => (
-                <li key={line.productId} className="flex gap-3 p-4">
+                <li key={cartLineKey(line)} className="flex gap-3 p-4">
                   <ProductImage
                     src={line.image}
                     alt={line.name}
@@ -63,13 +63,16 @@ export function CartView() {
                       </Link>
                       <p className="shrink-0 font-semibold">{formatCedis(line.price * line.quantity)}</p>
                     </div>
+                    {describeOptions(line) ? (
+                      <p className="text-sm font-medium text-ink/90">{describeOptions(line)}</p>
+                    ) : null}
                     <p className="text-sm text-muted">{formatCedis(line.price)} each</p>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center rounded-lg border border-line">
                         <button
                           type="button"
                           className="flex size-10 items-center justify-center disabled:opacity-40"
-                          onClick={() => cartActions.setQuantity(line.productId, line.quantity - 1)}
+                          onClick={() => cartActions.setQuantity(cartLineKey(line), line.quantity - 1)}
                           disabled={line.quantity <= 1}
                           aria-label={`Decrease quantity of ${line.name}`}
                         >
@@ -79,7 +82,7 @@ export function CartView() {
                         <button
                           type="button"
                           className="flex size-10 items-center justify-center disabled:opacity-40"
-                          onClick={() => cartActions.setQuantity(line.productId, line.quantity + 1)}
+                          onClick={() => cartActions.setQuantity(cartLineKey(line), line.quantity + 1)}
                           disabled={line.quantity >= MAX_CART_QUANTITY}
                           aria-label={`Increase quantity of ${line.name}`}
                         >
@@ -88,7 +91,7 @@ export function CartView() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => cartActions.remove(line.productId)}
+                        onClick={() => cartActions.remove(cartLineKey(line))}
                         className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm text-red-700 hover:bg-red-50"
                       >
                         <TrashIcon /> Remove

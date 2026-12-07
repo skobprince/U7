@@ -10,6 +10,7 @@ import type { Product } from "@/lib/types";
 import type { ProductFormData } from "@/lib/validation";
 import { saveProductAction } from "../actions";
 import { ImageUploader } from "./image-uploader";
+import { OptionsField } from "./options-field";
 
 const initial: FormState<keyof ProductFormData> = { status: "idle" };
 
@@ -93,6 +94,40 @@ export function ProductForm({
             ))}
           </SelectField>
         </div>
+      </fieldset>
+
+      <fieldset className="space-y-5">
+        <legend className="mb-1 text-lg font-semibold">Sizes and colours</legend>
+        <p className="text-sm text-muted">
+          If this product comes in different sizes or colours, list them here. Customers must pick one before
+          they can buy, so they never have to type it.
+        </p>
+        <OptionsField
+          id="sizes"
+          label="Sizes"
+          placeholder="S, M, L, XL"
+          hint="Separate sizes with commas. Leave empty if there is only one size."
+          defaultValue={v.sizes ?? (product?.sizes ?? []).join(", ")}
+          presets={[
+            { label: "Clothing S–XXL", value: "S, M, L, XL, XXL" },
+            { label: "Dress 8–18", value: "8, 10, 12, 14, 16, 18" },
+            { label: "Shoes 38–45", value: "38, 39, 40, 41, 42, 43, 44, 45" },
+            { label: "Kids 2–12 yrs", value: "2-3 yrs, 4-5 yrs, 6-7 yrs, 8-9 yrs, 10-12 yrs" },
+          ]}
+          error={errors.sizes}
+        />
+        <OptionsField
+          id="colours"
+          label="Colours"
+          placeholder="Black, White, Red"
+          hint="Separate colours with commas. Leave empty if there is only one colour."
+          defaultValue={v.colours ?? (product?.colours ?? []).join(", ")}
+          presets={[
+            { label: "Black, White", value: "Black, White" },
+            { label: "Common colours", value: "Black, White, Red, Blue, Green, Brown" },
+          ]}
+          error={errors.colours}
+        />
       </fieldset>
 
       <ImageUploader userId={userId} initialImages={product?.images ?? []} error={errors.images} />

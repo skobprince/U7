@@ -3,7 +3,7 @@
 // A tiny cart store kept in localStorage, read with useSyncExternalStore so
 // the server render and first client render always match (empty cart).
 import { useSyncExternalStore } from "react";
-import type { CartLine } from "@/lib/cart";
+import { cartLineKey, type CartLine } from "@/lib/cart";
 import { MAX_CART_QUANTITY } from "@/lib/constants";
 
 const STORAGE_KEY = "u7-cart-v1";
@@ -61,25 +61,25 @@ export function useCartCount(): number {
 export const cartActions = {
   add(line: Omit<CartLine, "quantity">, quantity = 1) {
     const lines = read();
-    const existing = lines.find((l) => l.productId === line.productId);
+    const key = cartLineKey(line);
+    const existing = lines.find((l) => cartLineKey(l) === key);
     if (existing) {
       write(
         lines.map((l) =>
-          l.productId === line.productId
-            ? { ...line, quantity: Math.min(MAX_CART_QUANTITY, l.quantity + quantity) }
-            : l,
+          cartLineKey(l) === key ? { ...line, quantity: Math.min(MAX_CART_QUANTITY, l.quantity + quantity) } : l,
         ),
       );
     } else {
       write([...lines, { ...line, quantity: Math.min(MAX_CART_QUANTITY, quantity) }]);
     }
   },
-  setQuantity(productId: string, quantity: number) {
+  /** `key` comes from cartLineKey(line). */
+  setQuantity(key: string, quantity: number) {
     const q = Math.max(1, Math.min(MAX_CART_QUANTITY, Math.round(quantity)));
-    write(read().map((l) => (l.productId === productId ? { ...l, quantity: q } : l)));
+    write(read().map((l) => (cartLineKey(l) === key ? { ...l, quantity: q } : l)));
   },
-  remove(productId: string) {
-    write(read().filter((l) => l.productId !== productId));
+  remove(key: string) {
+    write(read().filter((l) => cartLineKey(l) !== key));
   },
   clear() {
     write([]);

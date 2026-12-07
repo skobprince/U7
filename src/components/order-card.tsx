@@ -70,6 +70,11 @@ export function OrderCard({
           <li key={`${item.productId}-${i}`} className="flex justify-between gap-2">
             <span>
               {item.quantity} × {item.productName}
+              {item.size || item.colour ? (
+                <span className="ml-1 rounded-md bg-gold-100 px-1.5 py-0.5 text-xs font-semibold text-ink">
+                  {[item.size ? `Size ${item.size}` : null, item.colour].filter(Boolean).join(" · ")}
+                </span>
+              ) : null}
             </span>
             <span className="shrink-0">{formatCedis(item.lineTotal)}</span>
           </li>

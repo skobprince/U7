@@ -210,22 +210,34 @@ export async function saveProductAction(
     delivery_time: d.deliveryTime,
     offers_pickup: d.offersPickup,
     pickup_location: d.pickupLocation,
+    sizes: d.sizes,
+    colours: d.colours,
   };
 
   const supabase = await createClient();
+  // Until the product-options migration is run, the sizes/colours columns do
+  // not exist (PGRST204). Save without them rather than blocking sellers.
+  const withoutOptions = () => {
+    const { sizes: _sizes, colours: _colours, ...rest } = row;
+    void _sizes;
+    void _colours;
+    return rest;
+  };
+
   if (productId) {
-    const { data, error } = await supabase
-      .from("products")
-      .update(row)
-      .eq("id", productId)
-      .eq("seller_id", viewer.seller.id)
-      .select("id");
+    const update = (values: Record<string, unknown>) =>
+      supabase.from("products").update(values).eq("id", productId).eq("seller_id", viewer.seller.id).select("id");
+    let { data, error } = await update(row);
+    if (error?.code === "PGRST204") ({ data, error } = await update(withoutOptions()));
     if (error || !data?.length) {
       if (error) console.error("update product failed", error);
       return { status: "error", message: "We could not save this listing. Please try again.", values };
     }
   } else {
-    const { error } = await supabase.from("products").insert({ ...row, seller_id: viewer.seller.id });
+    const insert = (values: Record<string, unknown>) =>
+      supabase.from("products").insert({ ...values, seller_id: viewer.seller.id });
+    let { error } = await insert(row);
+    if (error?.code === "PGRST204") ({ error } = await insert(withoutOptions()));
     if (error) {
       console.error("insert product failed", error);
       return { status: "error", message: "We could not add this listing. Please try again.", values };
