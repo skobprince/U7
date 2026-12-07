@@ -10,9 +10,10 @@ import { CartIcon, MinusIcon, PlusIcon, ShieldIcon, TrashIcon } from "../icons";
 import { ProductImage } from "../product-image";
 import { ButtonLink, EmptyState, Notice } from "../ui";
 import { cartActions, useCart } from "./cart-store";
+import { useFreshVat } from "./use-fresh-vat";
 
 export function CartView() {
-  const lines = useCart();
+  const lines = useFreshVat(useCart());
   // Assume delivery on the cart page; the customer chooses at checkout.
   const groups = groupCartBySeller(lines, "delivery");
   const subtotal = groups.reduce((sum, g) => sum + g.subtotal, 0);

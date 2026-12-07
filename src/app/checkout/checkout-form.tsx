@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { cartActions, useCart } from "@/components/cart/cart-store";
+import { useFreshVat } from "@/components/cart/use-fresh-vat";
 import { RadioCard, TextAreaField, TextField, FieldError } from "@/components/forms/fields";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { CartIcon, CheckIcon, ShieldIcon } from "@/components/icons";
@@ -26,7 +27,7 @@ export function CheckoutForm({
   paymentsReady: boolean;
   testMode: boolean;
 }) {
-  const lines = useCart();
+  const lines = useFreshVat(useCart());
   const [state, formAction] = useActionState(placeOrderAction, initialState);
   const options = availablePreferences(lines);
   const [chosenPreference, setPreference] = useState<DeliveryPreference | null>(null);
