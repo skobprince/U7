@@ -16,6 +16,7 @@ the order, or 3 days after delivery if no problem is reported.
 - Browse and search products; filter by category, seller region and verified sellers; sort by price or newest
 - Product pages with photos, price, stock, delivery and pickup details, seller info, and call/WhatsApp buttons
 - Size and colour buttons when the seller offers them (no typing); each size and colour is its own cart line
+- VAT shown for VAT-registered sellers: "Includes VAT, NHIL and GETFund (20%)" on the product page, cart, checkout and orders (with a breakdown and the seller's VAT number)
 - Cart with items from several sellers (one order request per seller)
 - Checkout (signed in) with name, phone (Ghana format), location, and delivery or pickup, then secure payment on Paystack (MoMo or card)
 - Payment confirmation with order references and next steps
@@ -25,7 +26,7 @@ the order, or 3 days after delivery if no problem is reported.
 
 **Sellers**
 - Sign up and sign in (email and password)
-- Seller profile: business name, description, phone, WhatsApp, email, region, town and area
+- Seller profile: business name, description, phone, WhatsApp, email, region, town and area, and VAT registration (VAT number)
 - Add, edit and remove listings: name, description, price in GH₵, category, sizes and colours (with quick-fill presets), up to 5 photos, stock status, delivery and pickup details
 - Upload business documents (registration certificate, TIN, owner's ID; PDF or photo, private)
 - Ask U7 to verify the business once a registration document is uploaded (the badge appears only after an admin approves)
@@ -99,6 +100,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 4. `20261205000000_seller_documents.sql`: private business documents for seller verification (table, private `seller-documents` bucket, and the rule that a business registration document is needed before asking for verification)
 5. `20261206000000_escrow_payments.sql`: in-app escrow payments (payments table, escrow and payout fields on orders, seller payout accounts, and the checkout, release, dispute, refund and payout functions). It also switches off the old pay-the-seller checkout.
 6. `20261207000000_product_options.sql`: sizes and colours on products. Customers pick them on the product page, they are saved on each order item, and checkout rejects a missing or unknown choice.
+7. `20261208000000_vat.sql`: Ghana VAT. Sellers say if they are VAT-registered (with their VAT number); their prices are VAT-inclusive at 20% (VAT 15% + NHIL 2.5% + GETFund 2.5%, VAT Act 2025 (Act 1151)), and each order saves the VAT it contains.
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):
@@ -310,6 +312,7 @@ scripts/                  Seed generator and DB test runner
 ## Known limits of this early version
 
 - Seller payouts go to Mobile Money only (no bank accounts yet).
+- VAT: U7 shows the VAT inside VAT-registered sellers' prices but does not issue GRA e-invoices or file VAT returns; each seller accounts for their own VAT. The rates are in `src/lib/vat.ts` and the `set_order_vat()` database function. Update both if the law changes.
 - U7 takes no commission. The Paystack fee is deducted from the seller's payout. On refunds, Paystack does not return its fee, so U7 bears it.
 - No delivery tracking or courier integration.
 - Sample products have no photos and show a placeholder. Real sellers upload photos.

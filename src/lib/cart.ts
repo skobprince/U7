@@ -1,6 +1,7 @@
 // Cart maths shared by the cart page, checkout and demo-mode ordering.
 // The database function place_order() uses the same rules, and its numbers are final.
 import type { DeliveryPreference } from "./types";
+import { vatIncluded } from "./vat";
 
 export type CartLine = {
   productId: string;
@@ -18,6 +19,8 @@ export type CartLine = {
   offersDelivery: boolean;
   offersPickup: boolean;
   deliveryFee: number | null;
+  /** The seller is VAT-registered, so the price includes 20% VAT. */
+  sellerVatRegistered?: boolean;
 };
 
 /** The same product in another size or colour is a separate cart line. */
@@ -40,6 +43,8 @@ export type SellerGroup = {
   /** null means the seller will confirm the delivery fee. */
   deliveryFee: number | null;
   total: number;
+  /** VAT included in the total, if the seller is VAT-registered. */
+  vatIncluded: number | null;
 };
 
 export function groupCartBySeller(
@@ -69,6 +74,7 @@ export function groupCartBySeller(
         subtotal,
         deliveryFee,
         total: subtotal + (deliveryFee ?? 0),
+        vatIncluded: sellerLines[0].sellerVatRegistered ? vatIncluded(subtotal + (deliveryFee ?? 0)) : null,
       };
     })
     .sort((a, b) => a.sellerName.localeCompare(b.sellerName));

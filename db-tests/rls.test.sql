@@ -64,7 +64,7 @@ reset role;
 -- ===== customer starts a checkout (2 sellers: blender 300+20, dress 280+30 = 630)
 set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 select * from start_checkout('Ama Mensah','+233241234567','East Legon, Accra','delivery','Call before coming',
-  (select jsonb_agg(jsonb_build_object('product_id', id, 'quantity', 1)) from products where name in ('Kofi blender','Ankara wrap dress')));
+  (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('product_id', id, 'quantity', 1, 'size', case when sizes <> '{}' then sizes[1] end))) from products where name in ('Kofi blender','Ankara wrap dress')));
 select pg_temp.expect_count($$select * from orders where escrow_status='unpaid'$$, 2, 'customer sees own 2 unpaid orders');
 select pg_temp.expect_count($$select * from order_items$$, 2, 'customer sees own order items');
 select pg_temp.expect_count($$select * from payments where amount=630$$, 1, 'one payment for the whole cart');
@@ -214,6 +214,20 @@ select payment_reference as pay4 from start_checkout('Ama','0241234567','Adum','
                    json_build_object('product_id', :'blender', 'quantity', 1, 'size', 'M', 'colour', 'Red'))::jsonb) \gset
 select pg_temp.expect_count(format('select * from order_items i join orders o on o.id=i.order_id join payments p on p.id=o.payment_id where p.reference=%L and ((i.size=%L and i.colour=%L and i.quantity=2) or (i.size=%L and i.colour=%L and i.quantity=2))', :'pay4', 'M', 'Red', 'L', 'Blue'), 2, 'each size and colour saved as its own line');
 select pg_temp.expect_count(format('select * from payments where reference=%L and amount=1220', :'pay4'), 1, 'total covers all lines (4 x 300 + 20)');
+reset role;
+
+-- ===== VAT
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_fail($$update sellers set vat_registered = true where user_id = auth.uid()$$, 'VAT-registered without a VAT number');
+select pg_temp.expect_fail($$update sellers set vat_registered = true, vat_number = 'abc' where user_id = auth.uid()$$, 'invalid VAT number');
+update sellers set vat_registered = true, vat_number = 'C0098765432' where user_id = auth.uid();
+reset role;
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select payment_reference as pay5 from start_checkout('Ama','0241234567','Adum','delivery',null,
+  json_build_array(json_build_object('product_id', :'blender', 'quantity', 1, 'size', 'M', 'colour', 'Red'))::jsonb) \gset
+select pg_temp.expect_count(format('select * from orders o join payments p on p.id=o.payment_id where p.reference=%L and o.vat_registered and o.vat_number=%L and o.vat_rate=20 and o.vat_amount=53.33 and o.total=320', :'pay5', 'C0098765432'), 1, 'VAT snapshot on order from VAT-registered seller (320 x 20/120)');
+select pg_temp.expect_count(format('select * from orders o join payments p on p.id=o.payment_id where p.reference=%L and not o.vat_registered and o.vat_amount is null', :'pay4'), 1, 'no VAT on earlier order before registration');
+select pg_temp.expect_fail($$update orders set vat_amount = 0$$, 'customer change VAT on order');
 reset role;
 
 select 'ALL RLS TESTS PASSED';

@@ -10,6 +10,7 @@ import { formatPhone } from "@/lib/format";
 import type { Seller } from "@/lib/types";
 import type { SellerProfileData } from "@/lib/validation";
 import { saveSellerProfileAction } from "../actions";
+import { VatFields } from "./vat-fields";
 
 const initial: FormState<keyof SellerProfileData> = { status: "idle" };
 
@@ -109,6 +110,12 @@ export function SellerProfileForm({ seller, defaultPhone }: { seller: Seller | n
         placeholder="For example: Kejetia Market, Block C"
         defaultValue={v.area ?? seller?.area ?? ""}
         error={errors.area}
+      />
+
+      <VatFields
+        defaultRegistered={state.values ? v.vatRegistered === "on" : (seller?.vatRegistered ?? false)}
+        defaultNumber={v.vatNumber ?? seller?.vatNumber ?? ""}
+        error={errors.vatNumber}
       />
 
       <SubmitButton pendingLabel="Saving…">{seller ? "Save changes" : "Create seller profile"}</SubmitButton>

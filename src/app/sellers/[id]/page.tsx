@@ -42,7 +42,12 @@ export default async function SellerPage({ params }: PageProps<"/sellers/[id]">)
             </div>
             <VerificationBadge status={seller.verificationStatus} size="md" />
             {seller.description ? <p className="max-w-2xl text-ink/90">{seller.description}</p> : null}
-            <p className="text-xs text-muted">On U7 since {formatDate(seller.createdAt)}</p>
+            <p className="text-xs text-muted">
+              On U7 since {formatDate(seller.createdAt)}
+              {seller.vatRegistered && seller.vatNumber
+                ? ` · VAT-registered (VAT no. ${seller.vatNumber}). Prices include 20% VAT.`
+                : ""}
+            </p>
           </div>
           <div className="w-full space-y-2 lg:w-80">
             <SellerContactButtons seller={seller} className="sm:grid-cols-1" />

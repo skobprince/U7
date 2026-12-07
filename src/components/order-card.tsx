@@ -6,7 +6,8 @@ import {
 } from "@/lib/constants";
 import { formatCedis, formatDate } from "@/lib/format";
 import type { EscrowStatus, Order, OrderStatus } from "@/lib/types";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { vatBreakdown } from "@/lib/vat";
 
 const STATUS_TONES: Record<OrderStatus, string> = {
   new: "bg-gold-100 text-ink",
@@ -39,6 +40,31 @@ export function EscrowBadge({ status }: { status: EscrowStatus }) {
     <span className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ${ESCROW_TONES[status]}`}>
       {ESCROW_STATUS_LABELS[status]}
     </span>
+  );
+}
+
+/** The VAT inside a VAT-registered seller's order total, split into its parts. */
+function VatLine({ order }: { order: Order }) {
+  const { net, parts } = vatBreakdown(order.total);
+  return (
+    <details className="text-xs text-muted">
+      <summary className="cursor-pointer">
+        Includes VAT, NHIL and GETFund (20%): {formatCedis(order.vatAmount ?? 0)}
+        {order.vatNumber ? ` · Seller VAT no. ${order.vatNumber}` : ""}
+      </summary>
+      <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 pl-4">
+        <dt>Price before tax</dt>
+        <dd className="text-right">{formatCedis(net)}</dd>
+        {parts.map((p) => (
+          <Fragment key={p.name}>
+            <dt>
+              {p.name} ({p.rate}%)
+            </dt>
+            <dd className="text-right">{formatCedis(p.amount)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -87,6 +113,7 @@ export function OrderCard({
         </span>
         <span className="font-semibold">Total {formatCedis(order.total)}</span>
       </div>
+      {order.vatRegistered && order.vatAmount !== null ? <VatLine order={order} /> : null}
       {order.paymentMethod === "in_app" ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <EscrowBadge status={order.escrowStatus} />

@@ -115,7 +115,10 @@ function SellerReviewCard({ seller, documents }: { seller: Seller; documents: Se
             {sellerLocation(seller)} · {formatPhone(seller.phone)}
             {seller.email ? ` · ${seller.email}` : ""}
           </p>
-          <p className="text-xs text-muted">Joined {formatDate(seller.createdAt)}</p>
+          <p className="text-xs text-muted">
+            Joined {formatDate(seller.createdAt)} ·{" "}
+            {seller.vatRegistered ? `VAT-registered, VAT no. ${seller.vatNumber}` : "Not VAT-registered"}
+          </p>
         </div>
         <VerificationBadge status={seller.verificationStatus} />
       </div>

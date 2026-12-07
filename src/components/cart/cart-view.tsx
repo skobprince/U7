@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cartLineKey, describeOptions, groupCartBySeller } from "@/lib/cart";
 import { MAX_CART_QUANTITY, PAYMENT_SAFETY_MESSAGE } from "@/lib/constants";
 import { formatCedis } from "@/lib/format";
+import { vatIncluded } from "@/lib/vat";
 import type { CategorySlug } from "@/lib/types";
 import { CartIcon, MinusIcon, PlusIcon, ShieldIcon, TrashIcon } from "../icons";
 import { ProductImage } from "../product-image";
@@ -15,6 +16,8 @@ export function CartView() {
   // Assume delivery on the cart page; the customer chooses at checkout.
   const groups = groupCartBySeller(lines, "delivery");
   const subtotal = groups.reduce((sum, g) => sum + g.subtotal, 0);
+  // VAT inside the item prices of VAT-registered sellers (delivery is added at checkout).
+  const itemsVat = groups.reduce((sum, g) => sum + (g.vatIncluded !== null ? vatIncluded(g.subtotal) : 0), 0);
 
   if (lines.length === 0) {
     return (
@@ -116,6 +119,12 @@ export function CartView() {
             <dt>Delivery</dt>
             <dd>Chosen at checkout</dd>
           </div>
+          {itemsVat > 0 ? (
+            <div className="flex justify-between text-muted">
+              <dt>Includes VAT (20%)</dt>
+              <dd>{formatCedis(itemsVat)}</dd>
+            </div>
+          ) : null}
         </dl>
         <ButtonLink href="/checkout" className="w-full">
           Continue to checkout

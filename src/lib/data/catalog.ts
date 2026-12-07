@@ -32,6 +32,7 @@ function demoProducts(): ProductWithSeller[] {
         city: s.city,
         area: s.area,
         verificationStatus: s.verificationStatus,
+        vatRegistered: s.vatRegistered,
       },
     };
   });

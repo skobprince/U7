@@ -1,5 +1,6 @@
 // Form validation shared by the browser and the server.
 // Each validator returns either clean data or a map of friendly error messages.
+import { VAT_NUMBER_PATTERN, normalizeVatNumber } from "./vat";
 import {
   GHANA_REGIONS,
   MAX_PRODUCT_IMAGES,
@@ -102,6 +103,8 @@ export type SellerProfileData = {
   region: string;
   city: string;
   area: string | null;
+  vatRegistered: boolean;
+  vatNumber: string | null;
 };
 
 export function validateSellerProfile(input: Input): ValidationResult<SellerProfileData> {
@@ -114,6 +117,8 @@ export function validateSellerProfile(input: Input): ValidationResult<SellerProf
   const region = text(input.region);
   const city = text(input.city);
   const area = optionalText(input.area);
+  const vatRegistered = input.vatRegistered === "on" || input.vatRegistered === "true";
+  const vatNumber = normalizeVatNumber(text(input.vatNumber));
 
   if (businessName.length < 2) errors.businessName = "Enter your business name.";
   else if (businessName.length > 80) errors.businessName = "Business name is too long (80 characters at most).";
@@ -134,6 +139,11 @@ export function validateSellerProfile(input: Input): ValidationResult<SellerProf
 
   if (area && area.length > 120) errors.area = "Area is too long (120 characters at most).";
 
+  if (vatRegistered && !vatNumber) errors.vatNumber = "Enter your VAT number (your TIN) from the Ghana Revenue Authority.";
+  else if (vatRegistered && !VAT_NUMBER_PATTERN.test(vatNumber)) {
+    errors.vatNumber = "Enter a valid VAT number, for example C0012345678 or GHA-123456789-0.";
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -146,6 +156,8 @@ export function validateSellerProfile(input: Input): ValidationResult<SellerProf
       region,
       city,
       area,
+      vatRegistered,
+      vatNumber: vatRegistered ? vatNumber : null,
     },
   };
 }

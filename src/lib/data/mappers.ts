@@ -15,8 +15,9 @@ type Row = Record<string, any>;
 const num = (v: unknown): number => (typeof v === "number" ? v : Number(v));
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : num(v));
 
-export const SELLER_SUMMARY_COLUMNS =
-  "id, business_name, phone, whatsapp, region, city, area, verification_status";
+// "*" (rather than a column list) keeps pages working if a newer migration
+// that adds seller columns has not been run yet.
+export const SELLER_SUMMARY_COLUMNS = "*";
 
 export function toSeller(row: Row): Seller {
   return {
@@ -30,6 +31,8 @@ export function toSeller(row: Row): Seller {
     city: row.city,
     area: row.area,
     verificationStatus: row.verification_status,
+    vatRegistered: row.vat_registered ?? false,
+    vatNumber: row.vat_number ?? null,
     verificationNote: row.verification_note ?? null,
     createdAt: row.created_at,
   };
@@ -45,6 +48,7 @@ export function toSellerSummary(row: Row): SellerSummary {
     city: row.city,
     area: row.area,
     verificationStatus: row.verification_status,
+    vatRegistered: row.vat_registered ?? false,
   };
 }
 
@@ -123,5 +127,8 @@ export function toOrder(row: Row): Order {
     disputedAt: row.disputed_at ?? null,
     disputeReason: row.dispute_reason ?? null,
     resolutionNote: row.resolution_note ?? null,
+    vatRegistered: row.vat_registered ?? false,
+    vatNumber: row.vat_number ?? null,
+    vatAmount: numOrNull(row.vat_amount),
   };
 }

@@ -44,6 +44,9 @@ export type Seller = {
   city: string;
   area: string | null;
   verificationStatus: VerificationStatus;
+  /** Registered for VAT with the Ghana Revenue Authority: prices include 20% VAT. */
+  vatRegistered: boolean;
+  vatNumber: string | null;
   verificationNote: string | null;
   createdAt: string;
 };
@@ -51,7 +54,7 @@ export type Seller = {
 /** The seller details shown next to a product. */
 export type SellerSummary = Pick<
   Seller,
-  "id" | "businessName" | "phone" | "whatsapp" | "region" | "city" | "area" | "verificationStatus"
+  "id" | "businessName" | "phone" | "whatsapp" | "region" | "city" | "area" | "verificationStatus" | "vatRegistered"
 >;
 
 export type Product = {
@@ -121,6 +124,10 @@ export type Order = {
   disputedAt: string | null;
   disputeReason: string | null;
   resolutionNote: string | null;
+  /** VAT snapshot taken when the order was placed (VAT-inclusive total). */
+  vatRegistered: boolean;
+  vatNumber: string | null;
+  vatAmount: number | null;
 };
 
 /** What the customer sees right after placing an order (one per seller). */

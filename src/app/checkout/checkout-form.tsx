@@ -172,7 +172,7 @@ export function CheckoutForm({
             optional
             rows={3}
             maxLength={500}
-            placeholder="Size, colour, best time to call…"
+            placeholder="Best time to call, gate colour, extra directions…"
             defaultValue={values.notes}
             error={errors.notes}
           />
@@ -207,6 +207,12 @@ export function CheckoutForm({
                     : formatCedis(group.deliveryFee)}
               </span>
             </p>
+            {group.vatIncluded !== null ? (
+              <p className="flex justify-between text-xs text-muted">
+                <span>Includes VAT, NHIL and GETFund (20%)</span>
+                <span>{formatCedis(group.vatIncluded)}</span>
+              </p>
+            ) : null}
           </div>
         ))}
         <p className="flex justify-between text-lg font-bold">

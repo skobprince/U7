@@ -3,15 +3,15 @@
 
 insert into public.sellers (
   id, business_name, description, phone, whatsapp, email, region, city, area,
-  verification_status, created_at
+  verification_status, created_at, vat_registered, vat_number
 ) values
-  ('a0000000-0000-4000-8000-000000000001', 'Bonwire Kente Weavers', 'Family weavers from Bonwire making handwoven kente for weddings, graduations and naming ceremonies since 1998.', '0200001001', '0200001001', 'kente@example.com', 'Ashanti', 'Bonwire', 'Near the Kente Weaving Centre', 'verified', '2026-11-01T09:00:00.000Z'),
-  ('a0000000-0000-4000-8000-000000000002', 'Makola Fashion Hub', 'Ankara dresses, men''s shirts, ahenema slippers and bags. Made in Accra by our own tailors.', '0200001002', '0200001002', 'makolafashion@example.com', 'Greater Accra', 'Accra', 'Makola Market, Kojo Thompson Road', 'verified', '2026-11-02T09:00:00.000Z'),
-  ('a0000000-0000-4000-8000-000000000003', 'Kejetia Home Appliances', 'Fridges, blenders, fans and cookers. Every appliance is tested in the shop before it leaves.', '0200001003', null, null, 'Ashanti', 'Kumasi', 'Kejetia Market, Block C', 'pending', '2026-11-04T09:00:00.000Z'),
-  ('a0000000-0000-4000-8000-000000000004', 'Osu Phone Point', 'New and certified refurbished phones, laptops and accessories. 3-month shop warranty on refurbished items.', '0200001004', '0200001004', 'osuphones@example.com', 'Greater Accra', 'Accra', 'Oxford Street, Osu', 'verified', '2026-11-03T09:00:00.000Z'),
-  ('a0000000-0000-4000-8000-000000000005', 'Cape Coast Book Centre', 'Textbooks, past questions and school supplies for JHS and SHS students.', '0200001005', null, 'ccbooks@example.com', 'Central', 'Cape Coast', 'Near Kotokuraba Market', 'unverified', '2026-11-06T09:00:00.000Z'),
-  ('a0000000-0000-4000-8000-000000000006', 'Tamale Shea Collective', 'A women''s cooperative making raw shea butter and black soap by hand in the Northern Region.', '0200001006', '0200001006', 'shea@example.com', 'Northern', 'Tamale', 'Aboabo', 'verified', '2026-11-05T09:00:00.000Z'),
-  ('a0000000-0000-4000-8000-000000000007', 'Mama Esi''s Kitchen', 'Homemade shito, gari and spice mixes from Takoradi. Packed fresh every week.', '0200001007', '0200001007', null, 'Western', 'Takoradi', 'Market Circle', 'pending', '2026-11-07T09:00:00.000Z')
+  ('a0000000-0000-4000-8000-000000000001', 'Bonwire Kente Weavers', 'Family weavers from Bonwire making handwoven kente for weddings, graduations and naming ceremonies since 1998.', '0200001001', '0200001001', 'kente@example.com', 'Ashanti', 'Bonwire', 'Near the Kente Weaving Centre', 'verified', '2026-11-01T09:00:00.000Z', false, null),
+  ('a0000000-0000-4000-8000-000000000002', 'Makola Fashion Hub', 'Ankara dresses, men''s shirts, ahenema slippers and bags. Made in Accra by our own tailors.', '0200001002', '0200001002', 'makolafashion@example.com', 'Greater Accra', 'Accra', 'Makola Market, Kojo Thompson Road', 'verified', '2026-11-02T09:00:00.000Z', false, null),
+  ('a0000000-0000-4000-8000-000000000003', 'Kejetia Home Appliances', 'Fridges, blenders, fans and cookers. Every appliance is tested in the shop before it leaves.', '0200001003', null, null, 'Ashanti', 'Kumasi', 'Kejetia Market, Block C', 'pending', '2026-11-04T09:00:00.000Z', false, null),
+  ('a0000000-0000-4000-8000-000000000004', 'Osu Phone Point', 'New and certified refurbished phones, laptops and accessories. 3-month shop warranty on refurbished items.', '0200001004', '0200001004', 'osuphones@example.com', 'Greater Accra', 'Accra', 'Oxford Street, Osu', 'verified', '2026-11-03T09:00:00.000Z', true, 'C0012345678'),
+  ('a0000000-0000-4000-8000-000000000005', 'Cape Coast Book Centre', 'Textbooks, past questions and school supplies for JHS and SHS students.', '0200001005', null, 'ccbooks@example.com', 'Central', 'Cape Coast', 'Near Kotokuraba Market', 'unverified', '2026-11-06T09:00:00.000Z', false, null),
+  ('a0000000-0000-4000-8000-000000000006', 'Tamale Shea Collective', 'A women''s cooperative making raw shea butter and black soap by hand in the Northern Region.', '0200001006', '0200001006', 'shea@example.com', 'Northern', 'Tamale', 'Aboabo', 'verified', '2026-11-05T09:00:00.000Z', false, null),
+  ('a0000000-0000-4000-8000-000000000007', 'Mama Esi''s Kitchen', 'Homemade shito, gari and spice mixes from Takoradi. Packed fresh every week.', '0200001007', '0200001007', null, 'Western', 'Takoradi', 'Market Circle', 'pending', '2026-11-07T09:00:00.000Z', false, null)
 on conflict (id) do nothing;
 
 update public.sellers set verified_at = created_at

@@ -65,12 +65,23 @@ export async function saveSellerProfileAction(
     region: d.region,
     city: d.city,
     area: d.area,
+    vat_registered: d.vatRegistered,
+    vat_number: d.vatNumber,
   };
 
   const supabase = await createClient();
-  const { error } = viewer.seller
-    ? await supabase.from("sellers").update(row).eq("id", viewer.seller.id)
-    : await supabase.from("sellers").insert({ ...row, user_id: viewer.userId });
+  const save = (values: Record<string, unknown>) =>
+    viewer.seller
+      ? supabase.from("sellers").update(values).eq("id", viewer.seller.id)
+      : supabase.from("sellers").insert({ ...values, user_id: viewer.userId });
+  let { error } = await save(row);
+  // Before the VAT migration is run, save the rest of the profile without VAT.
+  if (error?.code === "PGRST204") {
+    const { vat_registered: _r, vat_number: _n, ...withoutVat } = row;
+    void _r;
+    void _n;
+    ({ error } = await save(withoutVat));
+  }
 
   if (error) {
     console.error("save seller profile failed", error);

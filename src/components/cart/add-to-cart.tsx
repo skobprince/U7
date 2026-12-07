@@ -86,6 +86,7 @@ export function AddToCart({ product }: { product: ProductWithSeller }) {
         categorySlug: product.categorySlug,
         sellerId: product.sellerId,
         sellerName: product.seller.businessName,
+        sellerVatRegistered: product.seller.vatRegistered,
         offersDelivery: product.offersDelivery,
         offersPickup: product.offersPickup,
         deliveryFee: product.deliveryFee,

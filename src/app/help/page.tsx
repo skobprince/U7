@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { ChatIcon, MoneyIcon, ReturnIcon, ShieldIcon, TruckIcon, VerifiedIcon } from "@/components/icons";
 import { Container, PageHeader } from "@/components/ui";
 import { PAYMENT_SAFETY_MESSAGE, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/constants";
+import { formatCedis } from "@/lib/format";
+import { VAT_LAW, VAT_PARTS, VAT_REGISTRATION_THRESHOLD } from "@/lib/vat";
 
 export const metadata: Metadata = {
   title: "Help, returns and safety",
@@ -42,6 +44,30 @@ const sections: { id: string; title: string; icon: ReactNode; body: ReactNode }[
           <li>If you do nothing, the money is released to the seller 3 days after they mark the order delivered.</li>
           <li>If the seller cancels your order, you get all your money back.</li>
         </ul>
+      </>
+    ),
+  },
+  {
+    id: "vat",
+    title: "VAT and prices",
+    icon: <MoneyIcon />,
+    body: (
+      <>
+        <p>
+          Prices on U7 are the full price you pay for the item. Delivery is shown separately at checkout. Nothing
+          is added at the end.
+        </p>
+        <p>
+          Some sellers are <strong>registered for VAT</strong> with the Ghana Revenue Authority. Their prices
+          already include VAT at 20% ({VAT_PARTS.map((p) => `${p.name} ${p.rate}%`).join(", ")}), under the{" "}
+          {VAT_LAW}. You see the VAT amount on the product page, at checkout and in My orders, with the seller&apos;s
+          VAT number.
+        </p>
+        <p>
+          Smaller businesses that are not registered (sales of goods under{" "}
+          {formatCedis(VAT_REGISTRATION_THRESHOLD)} a year) do not charge VAT. If a seller asks you for extra money
+          &ldquo;for VAT&rdquo; outside U7, do not pay it and tell U7.
+        </p>
       </>
     ),
   },

@@ -11,6 +11,7 @@ import { VerificationBadge } from "@/components/verification-badge";
 import { PAYMENT_SAFETY_MESSAGE, STOCK_LABELS, getCategory } from "@/lib/constants";
 import { getProduct, listSellerProducts } from "@/lib/data/catalog";
 import { formatCedis, sellerLocation } from "@/lib/format";
+import { vatIncluded } from "@/lib/vat";
 
 export async function generateMetadata({ params }: PageProps<"/products/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -66,6 +67,11 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
           <div className="space-y-3">
             <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{product.name}</h1>
             <p className="text-3xl font-extrabold text-brand-800">{formatCedis(product.price)}</p>
+            {product.seller.vatRegistered ? (
+              <p className="text-sm text-muted">
+                Includes VAT, NHIL and GETFund (20%): {formatCedis(vatIncluded(product.price))}
+              </p>
+            ) : null}
             <p>
               <span className={`inline-block rounded-full px-3 py-1 text-sm font-semibold ${stockTone}`}>
                 {STOCK_LABELS[product.stockStatus]}
