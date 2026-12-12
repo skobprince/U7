@@ -287,17 +287,22 @@ export async function deleteProductAction(formData: FormData) {
 // ---------------------------------------------------------------------------
 // Orders (paid on U7 and held in escrow)
 // ---------------------------------------------------------------------------
-const ORDER_ACTIONS = ["confirm", "deliver", "cancel"] as const;
+const ORDER_ACTIONS = ["confirm", "pack", "cancel"] as const;
+
+function orderPage(orderId: string, query: string) {
+  return `/seller/orders/${orderId}?${query}`;
+}
 
 export async function sellerOrderAction(formData: FormData) {
   await requireSeller();
   const orderId = String(formData.get("orderId") ?? "");
   const action = String(formData.get("action") ?? "") as (typeof ORDER_ACTIONS)[number];
-  if (!UUID_PATTERN.test(orderId) || !ORDER_ACTIONS.includes(action)) redirect("/seller?error=order#orders");
+  if (!UUID_PATTERN.test(orderId)) redirect("/seller?error=order#orders");
+  if (!ORDER_ACTIONS.includes(action)) redirect(orderPage(orderId, "error=order"));
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("seller_update_order", { p_order_id: orderId, p_action: action });
-  if (error) redirect("/seller?error=order#orders");
+  if (error) redirect(orderPage(orderId, "error=order"));
 
   // A cancelled paid order is refunded to the customer straight away (the
   // scheduled job retries if Paystack is unavailable).
@@ -310,7 +315,93 @@ export async function sellerOrderAction(formData: FormData) {
   }
 
   revalidatePath("/seller");
-  redirect(`/seller?saved=order-${action}#orders`);
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, `saved=${action}`));
+}
+
+// ---------------------------------------------------------------------------
+// Tracking: send the parcel, post updates, deliver with the buyer's code
+// ---------------------------------------------------------------------------
+export type TrackingFormState = { status: "idle" | "error"; message?: string };
+
+const COURIERS = ["own_rider", "yango", "bolt", "stc", "vip", "ghana_post", "other", "pickup"];
+
+export async function markSentAction(_prev: TrackingFormState, formData: FormData): Promise<TrackingFormState> {
+  const viewer = await requireSeller();
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!UUID_PATTERN.test(orderId)) return { status: "error", message: "This order could not be found." };
+
+  const courier = String(formData.get("courier") ?? "");
+  if (!COURIERS.includes(courier)) return { status: "error", message: "Choose how the parcel is travelling." };
+  const field = (name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max) || null;
+  const phone = field("courierPhone", 20);
+  if (phone && !isValidGhanaPhone(phone)) {
+    return { status: "error", message: "Enter a valid Ghana phone number, for example 024 123 4567." };
+  }
+  const expected = field("expectedDelivery", 10);
+  if (expected && !/^\d{4}-\d{2}-\d{2}$/.test(expected)) return { status: "error", message: "Choose a valid date." };
+  const photo = field("photoPath", 200);
+  if (photo && !photo.startsWith(`${viewer.userId}/`)) return { status: "error", message: "Please upload the photo again." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("seller_mark_sent", {
+    p_order_id: orderId,
+    p_courier: courier,
+    p_courier_name: field("courierName", 80),
+    p_courier_phone: phone ? normalizePhone(phone) : null,
+    p_tracking_number: field("trackingNumber", 60),
+    p_pickup_point: field("pickupPoint", 200),
+    p_expected_delivery: expected,
+    p_note: field("note", 500),
+    p_photo_path: photo,
+  });
+  if (error) {
+    return {
+      status: "error",
+      message: error.code === "22023" ? error.message : "We could not save the delivery details. Please try again.",
+    };
+  }
+  revalidatePath("/seller");
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, "saved=sent"));
+}
+
+export async function addTrackingNoteAction(formData: FormData) {
+  await requireSeller();
+  const orderId = String(formData.get("orderId") ?? "");
+  const note = String(formData.get("note") ?? "").trim();
+  if (!UUID_PATTERN.test(orderId)) redirect("/seller?error=order#orders");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("seller_add_tracking_note", { p_order_id: orderId, p_note: note });
+  if (error) redirect(orderPage(orderId, "error=note"));
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, "saved=note"));
+}
+
+export async function markDeliveredAction(_prev: TrackingFormState, formData: FormData): Promise<TrackingFormState> {
+  await requireSeller();
+  const orderId = String(formData.get("orderId") ?? "");
+  const code = String(formData.get("code") ?? "").replace(/\s/g, "");
+  if (!UUID_PATTERN.test(orderId)) return { status: "error", message: "This order could not be found." };
+  if (!/^\d{4}$/.test(code)) return { status: "error", message: "Enter the 4-digit code from the buyer." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("seller_mark_delivered", { p_order_id: orderId, p_code: code });
+  if (error) {
+    return { status: "error", message: error.code === "22023" ? error.message : "Something went wrong. Please try again." };
+  }
+  if (data === "wrong") {
+    return { status: "error", message: "That code is not right. Ask the buyer to check the code in their U7 order." };
+  }
+  if (data === "locked") {
+    return {
+      status: "error",
+      message: "Too many wrong codes. The buyer must now tap \u201cI received my order\u201d in U7, or contact U7 support.",
+    };
+  }
+  revalidatePath("/seller");
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, "saved=delivered"));
 }
 
 // ---------------------------------------------------------------------------

@@ -94,7 +94,7 @@ function toOrderItem(row: Row): OrderItem {
 }
 
 export const ORDER_COLUMNS =
-  "*, seller:sellers(business_name), items:order_items(*)";
+  "*, seller:sellers(business_name, phone), items:order_items(*)";
 
 export function toOrder(row: Row): Order {
   return {
@@ -102,6 +102,7 @@ export function toOrder(row: Row): Order {
     reference: row.reference,
     sellerId: row.seller_id,
     sellerName: row.seller?.business_name ?? "",
+    sellerPhone: row.seller?.phone ?? null,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     deliveryLocation: row.delivery_location,
@@ -130,5 +131,15 @@ export function toOrder(row: Row): Order {
     vatRegistered: row.vat_registered ?? false,
     vatNumber: row.vat_number ?? null,
     vatAmount: numOrNull(row.vat_amount),
+    packedAt: row.packed_at ?? null,
+    sentAt: row.sent_at ?? null,
+    receivedAt: row.received_at ?? null,
+    courier: row.courier ?? null,
+    courierName: row.courier_name ?? null,
+    courierPhone: row.courier_phone ?? null,
+    trackingNumber: row.tracking_number ?? null,
+    pickupPoint: row.pickup_point ?? null,
+    expectedDelivery: row.expected_delivery ?? null,
+    parcelPhoto: row.parcel_photo ?? null,
   };
 }

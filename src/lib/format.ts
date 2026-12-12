@@ -51,3 +51,8 @@ export function whatsappLink(phone: string, message?: string): string {
 export function sellerLocation(seller: { city: string; region: string }): string {
   return seller.city === seller.region ? seller.city : `${seller.city}, ${seller.region}`;
 }
+
+/** True if the date is more than `days` days ago. */
+export function isOlderThan(iso: string | null, days: number): boolean {
+  return iso !== null && Date.now() - new Date(iso).getTime() > days * 24 * 60 * 60 * 1000;
+}

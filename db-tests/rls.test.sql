@@ -103,7 +103,31 @@ select pg_temp.expect_fail($$update orders set total=1$$, 'seller change total')
 select pg_temp.expect_fail($$update orders set escrow_status='released'$$, 'seller release own money');
 select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'dress_order', 'confirm'), 'seller update another shop order');
 select seller_update_order(:'kofi_order', 'confirm');
-select seller_update_order(:'kofi_order', 'deliver');
+select seller_update_order(:'kofi_order', 'pack');
+select pg_temp.expect_fail($$select * from order_delivery_codes$$, 'seller read delivery codes');
+select pg_temp.expect_count(format('select 1 where get_delivery_code(%L) is null', :'kofi_order'), 1, 'seller cannot see the delivery code');
+select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'kofi_order', 'deliver'), 'deliver without a code');
+select pg_temp.expect_fail(format('select seller_mark_sent(%L, %L, null, null, null, null, null, null, null)', :'kofi_order', 'pickup'), 'pickup courier on a delivery order');
+select pg_temp.expect_fail(format('select seller_mark_sent(%L, %L, %L, %L, null, null, null, null, null)', :'kofi_order', 'own_rider', 'Kwame', '12345'), 'bad rider phone');
+select seller_mark_sent(:'kofi_order', 'vip', 'VIP Bus', '0241112233', 'WB-778812', 'VIP station, Kumasi', current_date + 2, 'Sent on the 10 am bus', null);
+select seller_add_tracking_note(:'kofi_order', 'The bus has left Accra');
+select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'kofi_order', 'cancel'), 'seller cancel after sending');
+reset role;
+select code as kofi_code from order_delivery_codes where order_id = :'kofi_order' \gset
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select pg_temp.expect_count(format('select 1 where get_delivery_code(%L) = %L', :'kofi_order', :'kofi_code'), 1, 'buyer sees own delivery code');
+select pg_temp.expect_count(format('select * from order_events where order_id = %L', :'kofi_order'), 6, 'buyer sees timeline: paid, confirmed, packed, sent, note, update');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_count(format('select 1 where seller_mark_delivered(%L, %L) = %L', :'kofi_order', '0000x', 'wrong'), 1, 'wrong delivery code refused');
+select pg_temp.expect_count(format('select * from order_events where order_id = %L and kind = %L', :'kofi_order', 'code_wrong'), 1, 'wrong code attempt logged');
+select pg_temp.expect_count(format('select 1 where seller_mark_delivered(%L, %L) = %L', :'kofi_order', :'kofi_code', 'ok'), 1, 'right delivery code marks delivered');
+select pg_temp.expect_count(format('select * from orders where id = %L and delivered_at is not null', :'kofi_order'), 1, 'order delivered');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select pg_temp.expect_count(format('select 1 where get_delivery_code(%L) is null', :'kofi_order'), 1, 'code hidden after delivery');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 select pg_temp.expect_fail(format('select seller_update_order(%L, %L)', :'kofi_order', 'cancel'), 'seller cancel after delivery');
 select pg_temp.expect_fail(format('select customer_confirm_received(%L)', :'kofi_order'), 'seller confirm receipt for customer');
 reset role;
@@ -122,6 +146,7 @@ reset role;
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
 select pg_temp.expect_count($$select * from orders$$, 0, 'unrelated user sees no orders');
 select pg_temp.expect_count($$select * from payments$$, 0, 'unrelated user sees no payments');
+select pg_temp.expect_count($$select * from order_events$$, 0, 'unrelated user sees no order events');
 select pg_temp.expect_count($$select * from profiles$$, 1, 'user sees only own profile');
 select pg_temp.expect_count($$select * from seller_documents$$, 0, 'other user cannot see seller documents');
 select pg_temp.expect_count($$select * from storage.objects where bucket_id='seller-documents'$$, 0, 'other user cannot see document files');
@@ -228,6 +253,26 @@ select payment_reference as pay5 from start_checkout('Ama','0241234567','Adum','
 select pg_temp.expect_count(format('select * from orders o join payments p on p.id=o.payment_id where p.reference=%L and o.vat_registered and o.vat_number=%L and o.vat_rate=20 and o.vat_amount=53.33 and o.total=320', :'pay5', 'C0098765432'), 1, 'VAT snapshot on order from VAT-registered seller (320 x 20/120)');
 select pg_temp.expect_count(format('select * from orders o join payments p on p.id=o.payment_id where p.reference=%L and not o.vat_registered and o.vat_amount is null', :'pay4'), 1, 'no VAT on earlier order before registration');
 select pg_temp.expect_fail($$update orders set vat_amount = 0$$, 'customer change VAT on order');
+reset role;
+
+-- ===== delivery code locks after 5 wrong tries
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select payment_reference as pay6 from start_checkout('Ama','0241234567','Adum','delivery',null,
+  json_build_array(json_build_object('product_id', 'b0000000-0000-4000-8000-000000000012', 'quantity', 1))::jsonb) \gset
+reset role;
+set role service_role;
+select mark_payment_paid(:'pay6', 30500, 595, 'card');
+reset role;
+select o.id as lock_order, c.code as lock_code from orders o join payments p on p.id = o.payment_id join order_delivery_codes c on c.order_id = o.id where p.reference = :'pay6' \gset
+update sellers set user_id = '33333333-3333-4333-8333-333333333333' where id = (select seller_id from orders where id = :'lock_order');
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
+select seller_mark_delivered(:'lock_order', 'x1'), seller_mark_delivered(:'lock_order', 'x2'), seller_mark_delivered(:'lock_order', 'x3'), seller_mark_delivered(:'lock_order', 'x4');
+select pg_temp.expect_count(format('select 1 where seller_mark_delivered(%L, %L) = %L', :'lock_order', 'x5', 'locked'), 1, 'fifth wrong code locks');
+select pg_temp.expect_count(format('select 1 where seller_mark_delivered(%L, %L) = %L', :'lock_order', :'lock_code', 'locked'), 1, 'right code refused once locked');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select customer_confirm_received(:'lock_order');
+select pg_temp.expect_count(format('select * from orders where id = %L and escrow_status = %L', :'lock_order', 'released'), 1, 'buyer can still confirm after lock');
 reset role;
 
 select 'ALL RLS TESTS PASSED';

@@ -5,6 +5,8 @@ import type {
   EscrowStatus,
   OrderStatus,
   PaymentMethod,
+  Courier,
+  OrderEventKind,
   PayoutStatus,
   SellerDocumentType,
   StockStatus,
@@ -161,4 +163,37 @@ export const SELLER_DOCUMENT_HELP: Record<SellerDocumentType, string> = {
   tin_certificate: "Your Taxpayer Identification Number certificate from GRA",
   owner_id: "Ghana Card, passport or voter ID of the business owner",
   other: "For example a trading licence or FDA permit",
+};
+
+export const PARCEL_PHOTO_BUCKET = "parcel-photos";
+
+export const COURIER_LABELS: Record<Courier, string> = {
+  own_rider: "Seller's own rider",
+  yango: "Yango Delivery",
+  bolt: "Bolt Send",
+  stc: "STC bus parcel",
+  vip: "VIP bus parcel",
+  ghana_post: "Ghana Post",
+  other: "Other courier",
+  pickup: "Ready for pickup",
+};
+
+/** Couriers that hand over at a station or office, where the buyer collects. */
+export const STATION_COURIERS: Courier[] = ["stc", "vip", "ghana_post"];
+
+export const ORDER_EVENT_LABELS: Record<OrderEventKind, string> = {
+  paid: "Paid. U7 is holding the money",
+  confirmed: "Seller confirmed the order",
+  packed: "Packed and getting ready to send",
+  sent: "Sent",
+  update: "Update from the seller",
+  delivered: "Delivered (delivery code confirmed)",
+  received: "You confirmed you received it",
+  released: "Money released to the seller",
+  problem: "Problem reported",
+  refund_started: "Refund started",
+  refunded: "Refunded",
+  cancelled: "Cancelled",
+  code_wrong: "Wrong delivery code entered",
+  code_locked: "Delivery code locked",
 };

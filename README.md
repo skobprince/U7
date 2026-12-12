@@ -21,6 +21,7 @@ the order, or 3 days after delivery if no problem is reported.
 - Checkout (signed in) with name, phone (Ghana format), location, and delivery or pickup, then secure payment on Paystack (MoMo or card)
 - Payment confirmation with order references and next steps
 - "I received my order" (releases the money to the seller) and "Report a problem" (keeps it on hold for U7 to review)
+- Order tracking: progress steps, courier and waybill details, expected date, call-the-rider button, parcel photo, a timeline of updates, and a private 4-digit delivery code to give the rider only on handover
 - "My orders" page for signed-in customers
 - Help page: ordering, payment, delivery, returns, safety, verification and contact
 
@@ -30,13 +31,13 @@ the order, or 3 days after delivery if no problem is reported.
 - Add, edit and remove listings: name, description, price in GH₵, category, sizes and colours (with quick-fill presets), up to 5 photos, stock status, delivery and pickup details
 - Upload business documents (registration certificate, TIN, owner's ID; PDF or photo, private)
 - Ask U7 to verify the business once a registration document is uploaded (the badge appears only after an admin approves)
-- See paid orders, confirm them, mark them delivered, or cancel and refund
+- See paid orders: confirm, pack, send (courier, rider phone or waybill, pickup point, expected date, photo), post updates, mark delivered with the buyer's delivery code, or cancel and refund before sending
 - Add a Mobile Money payout account; see what they will receive after the payment fee
 
 **Admins**
 - Review sellers and open their business documents: approve, reject (with a note) or remove a verified badge
 - Hide a listing (with a reason the seller can see) or show it again
-- Payments tab: money on hold, problem reports (pay the seller or refund the customer), and payouts or refunds that need a retry
+- Payments tab: orders paid but not sent after 3 days, money on hold, problem reports (pay the seller or refund the customer), and payouts or refunds that need a retry
 - Admin pages return "not found" to everyone else, and the database rejects admin actions from non-admins
 
 ## Technology
@@ -101,6 +102,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 5. `20261206000000_escrow_payments.sql`: in-app escrow payments (payments table, escrow and payout fields on orders, seller payout accounts, and the checkout, release, dispute, refund and payout functions). It also switches off the old pay-the-seller checkout.
 6. `20261207000000_product_options.sql`: sizes and colours on products. Customers pick them on the product page, they are saved on each order item, and checkout rejects a missing or unknown choice.
 7. `20261208000000_vat.sql`: Ghana VAT. Sellers say if they are VAT-registered (with their VAT number); their prices are VAT-inclusive at 20% (VAT 15% + NHIL 2.5% + GETFund 2.5%, VAT Act 2025 (Act 1151)), and each order saves the VAT it contains.
+8. `20261212000000_tracking.sql`: parcel tracking: a timeline of every order change, courier details (own rider, Yango, Bolt, STC, VIP, Ghana Post…), waybill numbers, a private bucket for parcel photos, and a 4-digit delivery code the seller must enter to mark an order delivered.
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):

@@ -8,7 +8,7 @@ import { VerificationBadge } from "@/components/verification-badge";
 import { requireAdmin } from "@/lib/auth";
 import { listEscrowOrders, listProductsForReview, listSellersForReview } from "@/lib/data/admin";
 import { listSellerDocuments } from "@/lib/data/documents";
-import { formatCedis, formatDate, formatPhone, sellerLocation } from "@/lib/format";
+import { formatCedis, formatDate, formatPhone, isOlderThan, sellerLocation } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { SELLER_DOCUMENT_LABELS } from "@/lib/constants";
 import type { Seller, SellerDocument } from "@/lib/types";
@@ -265,6 +265,7 @@ async function PaymentsTab() {
     (o) => o.escrowStatus === "released" && ["failed", "waiting_for_account", "processing"].includes(o.payoutStatus),
   );
   const held = orders.filter((o) => o.escrowStatus === "held");
+  const notSent = held.filter((o) => !o.sentAt && isOlderThan(o.paidAt, 3));
   const heldTotal = held.reduce((sum, o) => sum + o.total, 0);
 
   return (
@@ -277,6 +278,18 @@ async function PaymentsTab() {
 
       <EscrowSection title="Problems reported by customers" empty="No open problem reports." orders={disputed}>
         {(order) => <ResolveForm order={order} />}
+      </EscrowSection>
+
+      <EscrowSection title="Paid but not sent after 3 days" empty="No late orders." orders={notSent}>
+        {(order) => (
+          <div className="space-y-2 text-sm">
+            <p className="text-red-800">
+              Paid {order.paidAt ? formatDate(order.paidAt) : ""}, not sent yet. Call the seller on{" "}
+              {order.sellerPhone ? formatPhone(order.sellerPhone) : "their number"}, or refund the customer.
+            </p>
+            <ResolveForm order={order} />
+          </div>
+        )}
       </EscrowSection>
 
       <EscrowSection title="Refunds in progress" empty="No refunds waiting." orders={refunds}>

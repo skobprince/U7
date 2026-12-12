@@ -23,6 +23,23 @@ export type EscrowStatus =
   | "refunding"
   | "refunded"
   | "cancelled";
+export type Courier = "own_rider" | "yango" | "bolt" | "stc" | "vip" | "ghana_post" | "other" | "pickup";
+export type OrderEventKind =
+  | "paid"
+  | "confirmed"
+  | "packed"
+  | "sent"
+  | "update"
+  | "delivered"
+  | "received"
+  | "released"
+  | "problem"
+  | "refund_started"
+  | "refunded"
+  | "cancelled"
+  | "code_wrong"
+  | "code_locked";
+export type OrderEvent = { id: string; kind: OrderEventKind; note: string | null; createdAt: string };
 export type PayoutStatus = "not_due" | "pending" | "waiting_for_account" | "processing" | "paid" | "failed";
 export type OrderStatus = "new" | "confirmed" | "completed" | "cancelled";
 export type UserRole = "customer" | "seller" | "admin";
@@ -99,6 +116,7 @@ export type Order = {
   reference: string;
   sellerId: string;
   sellerName: string;
+  sellerPhone: string | null;
   customerName: string;
   customerPhone: string;
   deliveryLocation: string;
@@ -128,6 +146,17 @@ export type Order = {
   vatRegistered: boolean;
   vatNumber: string | null;
   vatAmount: number | null;
+  /** Tracking */
+  packedAt: string | null;
+  sentAt: string | null;
+  receivedAt: string | null;
+  courier: Courier | null;
+  courierName: string | null;
+  courierPhone: string | null;
+  trackingNumber: string | null;
+  pickupPoint: string | null;
+  expectedDelivery: string | null;
+  parcelPhoto: string | null;
 };
 
 /** What the customer sees right after placing an order (one per seller). */
