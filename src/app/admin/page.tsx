@@ -261,6 +261,7 @@ async function PaymentsTab() {
   const orders = await listEscrowOrders();
   const disputed = orders.filter((o) => o.escrowStatus === "disputed");
   const refunds = orders.filter((o) => o.escrowStatus === "refund_pending" || o.escrowStatus === "refunding");
+  const refundsAtPaystack = orders.filter((o) => o.escrowStatus === "refunded" && o.refundStatus === "requested");
   const payouts = orders.filter(
     (o) => o.escrowStatus === "released" && ["failed", "waiting_for_account", "processing"].includes(o.payoutStatus),
   );
@@ -295,6 +296,9 @@ async function PaymentsTab() {
       <EscrowSection title="Refunds in progress" empty="No refunds waiting." orders={refunds}>
         {(order) => (
           <div className="space-y-2 text-sm">
+            {order.refundStatus === "failed" ? (
+              <p className="font-medium text-red-800">Paystack could not complete this refund. Retry it, or refund the buyer another way.</p>
+            ) : null}
             {order.refundError ? <p className="text-red-700">Last error: {order.refundError}</p> : null}
             {order.escrowStatus === "refund_pending" ? (
               <RetryForm order={order} kind="refund" label="Try the refund again" />
@@ -304,6 +308,20 @@ async function PaymentsTab() {
               </p>
             )}
           </div>
+        )}
+      </EscrowSection>
+
+      <EscrowSection
+        title="Refunds sent, waiting for Paystack to complete"
+        empty="No refunds waiting."
+        orders={refundsAtPaystack}
+      >
+        {(order) => (
+          <p className="text-sm text-muted">
+            Sent {order.refundedAt ? formatDate(order.refundedAt) : ""}
+            {order.refundReference ? ` · Paystack refund ${order.refundReference}` : ""}. U7 checks Paystack every 10
+            minutes; cards can take 5 to 10 working days.
+          </p>
         )}
       </EscrowSection>
 

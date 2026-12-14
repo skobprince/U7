@@ -36,7 +36,7 @@ export async function listEscrowOrders(): Promise<Order[]> {
     .from("orders")
     .select(ORDER_COLUMNS)
     .or(
-      "escrow_status.in.(held,disputed,refund_pending,refunding),payout_status.in.(failed,waiting_for_account,processing)",
+      "escrow_status.in.(held,disputed,refund_pending,refunding),payout_status.in.(failed,waiting_for_account,processing),refund_status.eq.requested",
     )
     .order("created_at", { ascending: true })
     .limit(300);

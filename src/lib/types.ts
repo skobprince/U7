@@ -38,7 +38,9 @@ export type OrderEventKind =
   | "refunded"
   | "cancelled"
   | "code_wrong"
-  | "code_locked";
+  | "code_locked"
+  | "refund_completed"
+  | "refund_failed";
 export type OrderEvent = { id: string; kind: OrderEventKind; note: string | null; createdAt: string };
 export type PayoutStatus = "not_due" | "pending" | "waiting_for_account" | "processing" | "paid" | "failed";
 export type OrderStatus = "new" | "confirmed" | "completed" | "cancelled";
@@ -139,6 +141,10 @@ export type Order = {
   releasedAt: string | null;
   refundedAt: string | null;
   refundError: string | null;
+  /** Paystack's result for a refund: requested, then processed or failed. */
+  refundStatus: "requested" | "processed" | "failed" | null;
+  refundCompletedAt: string | null;
+  refundReference: string | null;
   disputedAt: string | null;
   disputeReason: string | null;
   resolutionNote: string | null;

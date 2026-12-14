@@ -1,4 +1,4 @@
-import { confirmPayment, recordTransferEvent } from "@/lib/payments/escrow";
+import { checkRefund, confirmPayment, recordTransferEvent } from "@/lib/payments/escrow";
 import { isPaymentsConfigured } from "@/lib/payments/config";
 import { isValidWebhookSignature } from "@/lib/payments/paystack";
 
@@ -31,6 +31,10 @@ export async function POST(request: Request) {
       event.event === "transfer.reversed"
     ) {
       await recordTransferEvent(event.event, data as { reference?: string; transfer_code?: string });
+    } else if (typeof event.event === "string" && event.event.startsWith("refund.")) {
+      // Re-check with Paystack instead of trusting the webhook body.
+      const id = data.id ?? data.refund_reference;
+      if (typeof id === "string" || typeof id === "number") await checkRefund(String(id));
     }
   } catch (error) {
     console.error("Paystack webhook failed", event.event, error);

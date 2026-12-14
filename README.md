@@ -103,6 +103,7 @@ Run the SQL files in `supabase/migrations/` **in order**:
 6. `20261207000000_product_options.sql`: sizes and colours on products. Customers pick them on the product page, they are saved on each order item, and checkout rejects a missing or unknown choice.
 7. `20261208000000_vat.sql`: Ghana VAT. Sellers say if they are VAT-registered (with their VAT number); their prices are VAT-inclusive at 20% (VAT 15% + NHIL 2.5% + GETFund 2.5%, VAT Act 2025 (Act 1151)), and each order saves the VAT it contains.
 8. `20261212000000_tracking.sql`: parcel tracking: a timeline of every order change, courier details (own rider, Yango, Bolt, STC, VIP, Ghana Post…), waybill numbers, a private bucket for parcel photos, and a 4-digit delivery code the seller must enter to mark an order delivered.
+9. `20261215000000_refund_tracking.sql`: follows each refund until Paystack confirms the money is back with the buyer (or reports a failure), with timeline events.
 
 You can paste each file into the Supabase **SQL Editor** and click **Run**. Or, with the
 [Supabase CLI](https://supabase.com/docs/guides/cli):
@@ -192,6 +193,9 @@ For local development, put the same names in `.env.local`. **Never** prefix them
    Paystack fee.
 5. If the customer reports a problem, the money stays on hold until an admin pays the seller or
    refunds the customer. If the seller cancels a paid order, the customer is refunded in full.
+6. A refund is first **sent** to Paystack, then **completed** when Paystack confirms the money is back on the buyer's card or MoMo wallet
+   (refund webhooks, and a check every 10 minutes for missed ones). The buyer is emailed at both steps. If Paystack reports a
+   failure, the order returns to the admin Payments tab to retry.
 
 A Cloudflare cron trigger (every 10 minutes, see `worker.ts` and `wrangler.jsonc`) releases orders
 after 3 days, cancels orders not paid within 2 hours, catches missed webhooks, and retries failed
@@ -205,7 +209,8 @@ licensed partner. Get legal advice before taking live payments.
 U7 emails:
 - the **seller** when an order is paid (items, sizes and colours, buyer's phone and area, what they will receive);
 - the **buyer** when the order is sent or ready for pickup (courier, waybill, where to collect, expected date);
-- the **buyer** when the seller marks it delivered with the delivery code (with the 3-day reminder to confirm or report a problem).
+- the **buyer** when the seller marks it delivered with the delivery code (with the 3-day reminder to confirm or report a problem);
+- the **buyer** when a refund is sent, and again when Paystack confirms it is complete (with the refund reference).
 
 Emails are sent once per event and never block an order: if email is not set up or a send fails, the order carries on.
 

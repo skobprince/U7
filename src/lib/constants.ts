@@ -116,7 +116,7 @@ export const ESCROW_STATUS_LABELS: Record<EscrowStatus, string> = {
   released: "Money released to seller",
   refund_pending: "Refund on the way",
   refunding: "Refund on the way",
-  refunded: "Refunded",
+  refunded: "Refund sent",
   cancelled: "Cancelled (not paid)",
 };
 
@@ -196,4 +196,6 @@ export const ORDER_EVENT_LABELS: Record<OrderEventKind, string> = {
   cancelled: "Cancelled",
   code_wrong: "Wrong delivery code entered",
   code_locked: "Delivery code locked",
+  refund_completed: "Refund completed. The money is back with the buyer",
+  refund_failed: "Refund failed at Paystack",
 };

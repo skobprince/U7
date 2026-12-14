@@ -162,6 +162,7 @@ select admin_resolve_order(:'dress_order', false, 'Seller sent the wrong item');
 select pg_temp.expect_count($$select * from orders where escrow_status='refund_pending'$$, 1, 'admin refund decision');
 select pg_temp.expect_fail(format('select admin_resolve_order(%L, true)', :'dress_order'), 'resolve the same order twice');
 select pg_temp.expect_fail($$select claim_refund(id) from orders$$, 'admin cannot call server-only refund');
+select pg_temp.expect_fail($$select record_refund_outcome('x', 'processed')$$, 'admin cannot mark a refund processed');
 select pg_temp.expect_count($$select * from products$$, 26, 'admin sees hidden product');
 select pg_temp.expect_count($$select * from seller_documents$$, 1, 'admin sees seller documents');
 select pg_temp.expect_count($$select * from storage.objects where bucket_id='seller-documents'$$, 1, 'admin can read document files');
@@ -193,6 +194,16 @@ select pg_temp.expect_count(format('select * from claim_refund(%L) where amount=
 select pg_temp.expect_count(format('select * from claim_refund(%L)', :'dress_order'), 0, 'refund cannot be claimed twice');
 select record_refund_result(:'dress_order', true, '12345', null);
 select pg_temp.expect_count($$select * from orders where escrow_status='refunded'$$, 1, 'order refunded');
+select pg_temp.expect_count($$select * from orders where refund_status='requested'$$, 1, 'refund waits for Paystack');
+select pg_temp.expect_count($$select 1 where record_refund_outcome('12345', 'failed', 'Card closed') is not null$$, 1, 'failed refund recorded');
+select pg_temp.expect_count($$select * from orders where escrow_status='refund_pending' and refund_status='failed' and refund_error='Card closed'$$, 1, 'failed refund back to pending with reason');
+select pg_temp.expect_count(format('select * from claim_refund(%L)', :'dress_order'), 1, 'admin retry claims the failed refund');
+select record_refund_result(:'dress_order', true, '12346', null);
+select pg_temp.expect_count($$select 1 where record_refund_outcome('12346', 'processed', 'Paystack ref RF-1') is not null$$, 1, 'processed refund recorded');
+select pg_temp.expect_count($$select 1 where record_refund_outcome('12346', 'processed', null) is null$$, 1, 'repeated webhook ignored');
+select pg_temp.expect_count($$select 1 where record_refund_outcome('99999', 'processed', null) is null$$, 1, 'unknown refund ignored');
+select pg_temp.expect_count($$select * from orders where refund_status='processed' and refund_completed_at is not null$$, 1, 'refund completed with date');
+select pg_temp.expect_count(format('select * from order_events where order_id=%L and kind in (%L,%L)', :'dress_order', 'refund_completed', 'refund_failed'), 2, 'refund events in timeline');
 reset role;
 
 -- seller sees own payout account; other users do not

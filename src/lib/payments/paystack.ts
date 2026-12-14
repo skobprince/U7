@@ -117,3 +117,10 @@ export async function isValidWebhookSignature(rawBody: string, signature: string
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
   return diff === 0;
 }
+
+export type RefundInfo = { id: number; status: string; transaction?: { reference?: string } | null };
+
+/** A refund's current status at Paystack ("pending", "processing", "processed", "failed"...). */
+export async function fetchRefund(refundId: string) {
+  return call<RefundInfo>(`/refund/${encodeURIComponent(refundId)}`);
+}

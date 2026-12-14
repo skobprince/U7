@@ -43,6 +43,33 @@ export function EscrowBadge({ status }: { status: EscrowStatus }) {
   );
 }
 
+/** Where the refund is: sent to Paystack, completed, or failed. */
+function RefundLine({ order }: { order: Order }) {
+  if (order.refundStatus === "processed") {
+    return (
+      <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
+        <strong>Refund completed</strong>
+        {order.refundCompletedAt ? ` on ${formatDate(order.refundCompletedAt)}` : ""}: {formatCedis(order.total)} returned
+        to the card or MoMo wallet used.{order.refundReference ? ` Reference: ${order.refundReference}.` : ""}
+      </p>
+    );
+  }
+  if (order.refundStatus === "failed") {
+    return (
+      <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900">
+        <strong>Refund not completed yet.</strong> Paystack could not return the money the first time. U7 is retrying it.
+      </p>
+    );
+  }
+  return (
+    <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+      <strong>Refund on the way:</strong> {formatCedis(order.total)}
+      {order.refundedAt ? ` sent to Paystack on ${formatDate(order.refundedAt)}` : ""}. Mobile Money is usually quick;
+      cards can take 5 to 10 working days.
+    </p>
+  );
+}
+
 /** The VAT inside a VAT-registered seller's order total, split into its parts. */
 function VatLine({ order }: { order: Order }) {
   const { net, parts } = vatBreakdown(order.total);
@@ -128,7 +155,11 @@ export function OrderCard({
           {order.disputeReason}
         </p>
       ) : null}
+      {order.paymentMethod === "in_app" && (order.escrowStatus === "refunded" || order.refundStatus === "failed") ? (
+        <RefundLine order={order} />
+      ) : null}
       {order.resolutionNote && order.escrowStatus !== "held" ? (
+
         <p className="text-sm text-muted">U7 note: {order.resolutionNote}</p>
       ) : null}
       {details}

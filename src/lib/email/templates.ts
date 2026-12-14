@@ -137,3 +137,48 @@ export function buyerOrderDeliveredEmail(input: {
   ].join("\n");
   return { subject, html, text };
 }
+
+export function buyerRefundStartedEmail(input: { customerName: string; reference: string; amount: number; url: string }) {
+  const subject = `Refund of ${formatCedis(input.amount)} for U7 order ${input.reference} has started`;
+  const html = layout(
+    "Your refund has started",
+    p(`Hello ${esc(input.customerName)}, U7 has sent a refund of <strong>${esc(formatCedis(input.amount))}</strong> for order <strong>${esc(input.reference)}</strong> to Paystack.`) +
+      p("It goes back the way you paid. Mobile Money refunds usually arrive quickly; card refunds can take 5 to 10 working days to show on your statement.") +
+      p("We will email you again when Paystack confirms the money has been returned."),
+    { label: "View your order", url: input.url },
+  );
+  const text = [
+    subject,
+    `U7 has sent a refund of ${formatCedis(input.amount)} to Paystack. It goes back the way you paid.`,
+    "Mobile Money refunds usually arrive quickly; card refunds can take 5 to 10 working days.",
+    `View your order: ${input.url}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export function buyerRefundCompletedEmail(input: {
+  customerName: string;
+  reference: string;
+  amount: number;
+  refundId: string | null;
+  url: string;
+}) {
+  const subject = `Your refund for U7 order ${input.reference} is complete`;
+  const html = layout(
+    "Your refund is complete",
+    p(`Hello ${esc(input.customerName)}, Paystack has returned <strong>${esc(formatCedis(input.amount))}</strong> for order <strong>${esc(input.reference)}</strong> to your Mobile Money wallet or card.`) +
+      (input.refundId ? p(`Refund reference: <strong>${esc(input.refundId)}</strong>`) : "") +
+      p("If you cannot see it after 5 working days, contact your bank or MoMo provider with this reference, or contact U7."),
+    { label: "View your order", url: input.url },
+  );
+  const text = [
+    subject,
+    `Paystack has returned ${formatCedis(input.amount)} to your Mobile Money wallet or card.`,
+    input.refundId ? `Refund reference: ${input.refundId}` : "",
+    "If you cannot see it after 5 working days, contact your bank or MoMo provider with this reference, or contact U7.",
+    `View your order: ${input.url}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}

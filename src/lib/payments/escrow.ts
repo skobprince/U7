@@ -1,8 +1,9 @@
 import "server-only";
-import { notifySellersOrderPaid } from "../notifications";
+import { notifyBuyerRefundCompleted, notifyBuyerRefundStarted, notifySellersOrderPaid } from "../notifications";
 import { createAdminClient } from "../supabase/admin";
 import {
   PaystackError,
+  fetchRefund,
   initiateTransfer,
   refundTransaction,
   toPesewas,
@@ -101,6 +102,7 @@ export async function processRefund(orderId: string): Promise<void> {
       p_refund_reference: String(refund.id),
       p_error: null,
     });
+    await notifyBuyerRefundStarted(orderId);
   } catch (err) {
     await admin.rpc("record_refund_result", {
       p_order_id: orderId,
@@ -151,13 +153,53 @@ export async function runScheduledJobs() {
     summary.payouts++;
   }
 
-  const { data: refunds } = await admin.from("orders").select("id").eq("escrow_status", "refund_pending").limit(25);
+  // Refunds that Paystack said failed wait for an admin to retry them.
+  const { data: refunds } = await admin
+    .from("orders")
+    .select("id")
+    .eq("escrow_status", "refund_pending")
+    .or("refund_status.is.null,refund_status.neq.failed")
+    .limit(25);
   for (const o of refunds ?? []) {
     await processRefund(o.id as string);
     summary.refunds++;
   }
 
+  // Catch refund results whose webhook was missed.
+  const { data: waiting } = await admin
+    .from("orders")
+    .select("refund_reference")
+    .eq("escrow_status", "refunded")
+    .eq("refund_status", "requested")
+    .lt("refunded_at", new Date(Date.now() - 30 * 60 * 1000).toISOString())
+    .not("refund_reference", "is", null)
+    .limit(20);
+  for (const o of waiting ?? []) await checkRefund(o.refund_reference as string);
+
   return summary;
+}
+
+/**
+ * Asks Paystack for a refund's status and records it when it is final:
+ * "processed" (money returned to the buyer) or "failed" (U7 must retry).
+ */
+export async function checkRefund(refundReference: string): Promise<void> {
+  let info;
+  try {
+    info = await fetchRefund(refundReference);
+  } catch {
+    return; // not a refund we know, or Paystack unavailable: try again later
+  }
+  const status = info.status === "processed" ? "processed" : info.status === "failed" ? "failed" : null;
+  if (!status) return;
+
+  const { data: orderId, error } = await createAdminClient().rpc("record_refund_outcome", {
+    p_refund_reference: String(info.id),
+    p_status: status,
+    p_note: status === "processed" ? `Paystack refund ${info.id}` : "Paystack could not complete the refund",
+  });
+  if (error) throw new Error(`record_refund_outcome failed: ${error.message}`);
+  if (status === "processed" && typeof orderId === "string") await notifyBuyerRefundCompleted(orderId);
 }
 
 /** Called from Paystack webhooks about transfers to sellers. */

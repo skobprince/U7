@@ -1,6 +1,13 @@
 import "server-only";
 import { isEmailConfigured, sendEmail } from "./email/send";
-import { buyerOrderDeliveredEmail, buyerOrderSentEmail, sellerOrderPaidEmail, type EmailItem } from "./email/templates";
+import {
+  buyerOrderDeliveredEmail,
+  buyerOrderSentEmail,
+  buyerRefundCompletedEmail,
+  buyerRefundStartedEmail,
+  sellerOrderPaidEmail,
+  type EmailItem,
+} from "./email/templates";
 import { AUTO_RELEASE_DAYS, supabaseSecretKey } from "./payments/config";
 import { createAdminClient } from "./supabase/admin";
 
@@ -125,5 +132,57 @@ export async function notifyBuyerOrderDelivered(orderId: string) {
     await sendEmail({ to, ...mail, replyTo: seller?.email });
   } catch (error) {
     console.error("notifyBuyerOrderDelivered failed", error);
+  }
+}
+
+async function loadRefund(orderId: string) {
+  const { data } = await createAdminClient()
+    .from("orders")
+    .select("id, reference, customer_id, customer_name, total, refund_reference")
+    .eq("id", orderId)
+    .maybeSingle();
+  return data;
+}
+
+/** Tells the buyer their refund has been sent to Paystack. */
+export async function notifyBuyerRefundStarted(orderId: string) {
+  if (!ready()) return;
+  try {
+    const o = await loadRefund(orderId);
+    const to = await loginEmail(o?.customer_id ?? null);
+    if (!o || !to) return;
+    await sendEmail({
+      to,
+      ...buyerRefundStartedEmail({
+        customerName: o.customer_name,
+        reference: o.reference,
+        amount: Number(o.total),
+        url: `${siteUrl()}/account/orders/${o.id}`,
+      }),
+    });
+  } catch (error) {
+    console.error("notifyBuyerRefundStarted failed", error);
+  }
+}
+
+/** Tells the buyer Paystack has returned the money. */
+export async function notifyBuyerRefundCompleted(orderId: string) {
+  if (!ready()) return;
+  try {
+    const o = await loadRefund(orderId);
+    const to = await loginEmail(o?.customer_id ?? null);
+    if (!o || !to) return;
+    await sendEmail({
+      to,
+      ...buyerRefundCompletedEmail({
+        customerName: o.customer_name,
+        reference: o.reference,
+        amount: Number(o.total),
+        refundId: o.refund_reference,
+        url: `${siteUrl()}/account/orders/${o.id}`,
+      }),
+    });
+  } catch (error) {
+    console.error("notifyBuyerRefundCompleted failed", error);
   }
 }
