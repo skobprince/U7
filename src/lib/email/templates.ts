@@ -182,3 +182,66 @@ export function buyerRefundCompletedEmail(input: {
     .join("\n");
   return { subject, html, text };
 }
+
+export function sellerProblemReportedEmail(input: { businessName: string; reference: string; customerName: string; reason: string; url: string }) {
+  const subject = `A buyer reported a problem with order ${input.reference}`;
+  const html = layout(
+    "A buyer reported a problem",
+    p(`Hello ${esc(input.businessName)}, ${esc(input.customerName)} reported a problem with order <strong>${esc(input.reference)}</strong>:`) +
+      `<blockquote style="margin:0 0 12px;padding:10px 14px;background:#fdf1f1;border-radius:10px">${esc(input.reason)}</blockquote>` +
+      p("The money stays on hold. In U7 you can agree and refund the buyer, or ask for the item back before refunding. If you disagree, U7 will review it."),
+    { label: "Respond in U7", url: input.url },
+  );
+  const text = [subject, `${input.customerName}: ${input.reason}`, "The money stays on hold. Respond in U7:", input.url].join("\n");
+  return { subject, html, text };
+}
+
+export function buyerReturnRequestedEmail(input: {
+  customerName: string;
+  reference: string;
+  sellerName: string;
+  address: string;
+  instructions: string | null;
+  url: string;
+}) {
+  const subject = `Send the item back to get your refund (order ${input.reference})`;
+  const html = layout(
+    "Please send the item back",
+    p(`Hello ${esc(input.customerName)}, ${esc(input.sellerName)} has asked for the item from order <strong>${esc(input.reference)}</strong> back before refunding you.`) +
+      p(`<strong>Send it to:</strong> ${esc(input.address)}`) +
+      (input.instructions ? p(`<strong>Seller's instructions:</strong> ${esc(input.instructions)}`) : "") +
+      p("When you have sent it, tap <strong>\"I've sent it back\"</strong> in U7 and add the waybill or a photo. You are refunded as soon as the seller confirms they have it. Your money stays on hold until then."),
+    { label: "Open your order", url: input.url },
+  );
+  const text = [
+    subject,
+    `Send it to: ${input.address}`,
+    input.instructions ? `Seller's instructions: ${input.instructions}` : "",
+    `When you have sent it, tap "I've sent it back" in U7: ${input.url}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}
+
+export function sellerReturnSentEmail(input: {
+  businessName: string;
+  reference: string;
+  customerName: string;
+  courier: string;
+  tracking: string | null;
+  url: string;
+}) {
+  const subject = `The buyer has sent back the item from order ${input.reference}`;
+  const html = layout(
+    "The item is on its way back",
+    p(`Hello ${esc(input.businessName)}, ${esc(input.customerName)} has sent back the item from order <strong>${esc(input.reference)}</strong>.`) +
+      p(`How: ${esc(input.courier)}${input.tracking ? `<br>Waybill / tracking: ${esc(input.tracking)}` : ""}`) +
+      p("When you have it, tap <strong>\"I received the returned item\"</strong> in U7. The buyer is then refunded. If it does not arrive or is not as sent, report it in U7 so U7 can review."),
+    { label: "Open the order", url: input.url },
+  );
+  const text = [subject, `How: ${input.courier}`, input.tracking ? `Waybill / tracking: ${input.tracking}` : "", `Open the order: ${input.url}`]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}

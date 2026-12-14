@@ -12,7 +12,7 @@ import {
 } from "@/lib/constants";
 import { valuesFrom, type FormState } from "@/lib/form-state";
 import { toLocalPhone } from "@/lib/format";
-import { notifyBuyerOrderDelivered, notifyBuyerOrderSent } from "@/lib/notifications";
+import { notifyBuyerOrderDelivered, notifyBuyerOrderSent, notifyBuyerReturnRequested } from "@/lib/notifications";
 import { isPaymentsConfigured } from "@/lib/payments/config";
 import { processRefund } from "@/lib/payments/escrow";
 import { createMobileMoneyRecipient, listMobileMoneyProviders } from "@/lib/payments/paystack";
@@ -464,4 +464,70 @@ export async function savePayoutAccountAction(_prev: PayoutFormState, formData: 
   revalidatePath("/seller");
   revalidatePath("/seller/profile");
   return { status: "success", message: "Payout details saved. Released payments will be sent to this account." };
+}
+
+// ---------------------------------------------------------------------------
+// Problems and returns
+// ---------------------------------------------------------------------------
+export async function sellerAcceptRefundAction(formData: FormData) {
+  await requireSeller();
+  const orderId = String(formData.get("orderId") ?? "");
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  if (!UUID_PATTERN.test(orderId)) redirect("/seller?error=order#orders");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("seller_accept_refund", { p_order_id: orderId, p_note: note });
+  if (error) redirect(orderPage(orderId, "error=order"));
+  if (isPaymentsConfigured()) {
+    try {
+      await processRefund(orderId);
+    } catch (err) {
+      console.error("refund after seller agreed failed", err);
+    }
+  }
+  revalidatePath("/seller");
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, "saved=refunded"));
+}
+
+export async function sellerRequestReturnAction(_prev: TrackingFormState, formData: FormData): Promise<TrackingFormState> {
+  await requireSeller();
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!UUID_PATTERN.test(orderId)) return { status: "error", message: "This order could not be found." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("seller_request_return", {
+    p_order_id: orderId,
+    p_address: String(formData.get("address") ?? "").trim(),
+    p_instructions: String(formData.get("instructions") ?? "").trim() || null,
+  });
+  if (error) {
+    return { status: "error", message: error.code === "22023" ? error.message : "We could not save this. Please try again." };
+  }
+  await notifyBuyerReturnRequested(orderId);
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, "saved=return-requested"));
+}
+
+export async function sellerConfirmReturnAction(_prev: TrackingFormState, formData: FormData): Promise<TrackingFormState> {
+  await requireSeller();
+  const orderId = String(formData.get("orderId") ?? "");
+  const received = formData.get("received") === "yes";
+  const note = String(formData.get("note") ?? "").trim() || null;
+  if (!UUID_PATTERN.test(orderId)) return { status: "error", message: "This order could not be found." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("seller_confirm_return", { p_order_id: orderId, p_received: received, p_note: note });
+  if (error) {
+    return { status: "error", message: error.code === "22023" ? error.message : "We could not save this. Please try again." };
+  }
+  if (received && isPaymentsConfigured()) {
+    try {
+      await processRefund(orderId);
+    } catch (err) {
+      console.error("refund after return failed", err);
+    }
+  }
+  revalidatePath("/seller");
+  revalidatePath(`/seller/orders/${orderId}`);
+  redirect(orderPage(orderId, received ? "saved=return-received" : "saved=return-problem"));
 }

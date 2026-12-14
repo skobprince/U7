@@ -55,7 +55,13 @@ export function SellerOrderActions({ order }: { order: Order }) {
   const pickup = order.deliveryPreference === "pickup";
   const next =
     order.escrowStatus === "disputed"
-      ? "The customer reported a problem. U7 will contact you before deciding."
+      ? order.returnStatus === "shipped"
+        ? "The buyer sent the item back. Confirm when you have it."
+        : order.returnStatus === "awaiting_shipment"
+          ? "Waiting for the buyer to send the item back."
+          : order.returnStatus === "problem"
+            ? "U7 is reviewing the return."
+            : "The buyer reported a problem. Open the order to refund them or ask for the item back."
       : order.escrowStatus !== "held"
         ? null
         : order.deliveredAt
@@ -75,7 +81,11 @@ export function SellerOrderActions({ order }: { order: Order }) {
         <PayoutSummary order={order} />
       ) : null}
       <Link href={`/seller/orders/${order.id}`} className={cn(buttonStyles.secondary, "min-h-10 py-1.5")}>
-        {order.escrowStatus === "held" && !order.deliveredAt ? "Manage and track order" : "View order"}
+        {order.escrowStatus === "held" && !order.deliveredAt
+          ? "Manage and track order"
+          : order.escrowStatus === "disputed"
+            ? "Respond to the problem"
+            : "View order"}
       </Link>
     </div>
   );

@@ -82,7 +82,20 @@ const sections: { id: string; title: string; icon: ReactNode; body: ReactNode }[
           My orders <strong>before</strong> you confirm you received it. U7 holds your money while we review it and can
           refund you in full.
         </p>
-        <p>For returns after you have confirmed, each seller sets their own rules. Ask the seller:</p>
+        <p>After you report a problem, the seller can:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Refund you straight away</strong>, if there is nothing to send back.</li>
+          <li>
+            <strong>Ask for the item back first.</strong> U7 shows you where to send it. When you have sent it, tap
+            &ldquo;I&apos;ve sent it back&rdquo; and add the waybill or a photo. You are refunded as soon as the seller
+            confirms they have it.
+          </li>
+        </ul>
+        <p>
+          If the seller disagrees, or says the return did not arrive, U7 reviews it and decides. Your money stays on
+          hold the whole time. Keep the waybill or a photo of the parcel as proof.
+        </p>
+        <p>For returns after you have confirmed you received the order, each seller sets their own rules. Ask the seller:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Can I return the item if it is damaged or not as described?</li>
           <li>How many days do I have to return it?</li>

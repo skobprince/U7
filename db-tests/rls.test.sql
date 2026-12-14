@@ -286,4 +286,74 @@ select customer_confirm_received(:'lock_order');
 select pg_temp.expect_count(format('select * from orders where id = %L and escrow_status = %L', :'lock_order', 'released'), 1, 'buyer can still confirm after lock');
 reset role;
 
+-- ===== returns
+create or replace function pg_temp.paid_disputed_order() returns uuid language plpgsql as $f$
+declare v_ref text; v_id uuid;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  select payment_reference into v_ref from start_checkout('Ama','0241234567','Adum','delivery',null,
+    jsonb_build_array(jsonb_build_object('product_id', (select id from products where name='Kofi blender'), 'quantity', 1, 'size', 'M', 'colour', 'Red')));
+  reset role;
+  perform mark_payment_paid(v_ref, 32000, 600, 'card');
+  select o.id into v_id from orders o join payments p on p.id = o.payment_id where p.reference = v_ref;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  perform customer_report_problem(v_id, 'The blender does not switch on at all.');
+  reset role;
+  return v_id;
+end $f$;
+select pg_temp.paid_disputed_order() as ret_a \gset
+select pg_temp.paid_disputed_order() as ret_b \gset
+select pg_temp.paid_disputed_order() as ret_c \gset
+
+-- A: return disputed by the seller -> admin decides
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_fail(format('select seller_confirm_return(%L, true)', :'ret_a'), 'confirm a return that was never requested');
+select pg_temp.expect_fail(format('select seller_request_return(%L, %L, null)', :'ret_a', 'x'), 'return address too short');
+select seller_request_return(:'ret_a', 'Kejetia Market, Block C, shop 5', 'Bring the box and receipt');
+select pg_temp.expect_fail(format('select seller_request_return(%L, %L, null)', :'ret_a', 'Somewhere else'), 'request the return twice');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
+select pg_temp.expect_fail(format('select buyer_mark_return_sent(%L, %L, null, null, null)', :'ret_a', 'vip'), 'stranger marks return sent');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select pg_temp.expect_fail(format('select buyer_mark_return_sent(%L, %L, null, null, null)', :'ret_a', 'camel'), 'unknown return courier');
+select buyer_mark_return_sent(:'ret_a', 'vip', 'WB-1001', 'Sent on the 2 pm bus', null);
+reset role;
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_fail(format('select seller_accept_refund(%L)', :'ret_a'), 'refund-now once the item is on its way back');
+select pg_temp.expect_fail(format('select seller_confirm_return(%L, false, %L)', :'ret_a', 'bad'), 'return problem needs a reason');
+select seller_confirm_return(:'ret_a', false, 'The box arrived empty and torn.');
+select pg_temp.expect_count(format('select * from orders where id=%L and escrow_status=%L and return_status=%L', :'ret_a', 'disputed', 'problem'), 1, 'return problem keeps money on hold');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-8444-444444444444';
+select admin_resolve_order(:'ret_a', false, 'Courier confirmed delivery of the full box');
+select pg_temp.expect_count(format('select * from orders where id=%L and escrow_status=%L', :'ret_a', 'refund_pending'), 1, 'admin refunds after return problem');
+reset role;
+
+-- B: happy path -> refund once the seller has the item
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select seller_request_return(:'ret_b', 'Kejetia Market, Block C, shop 5', null);
+reset role;
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select buyer_mark_return_sent(:'ret_b', 'in_person', null, 'Dropped at the shop', null);
+select pg_temp.expect_fail(format('select seller_confirm_return(%L, true)', :'ret_b'), 'buyer confirms own return');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select seller_confirm_return(:'ret_b', true);
+select pg_temp.expect_count(format('select * from orders where id=%L and escrow_status=%L and return_status=%L and return_received_at is not null', :'ret_b', 'refund_pending', 'received'), 1, 'refund starts when the seller has the item');
+select pg_temp.expect_count(format('select * from order_events where order_id=%L and kind in (%L,%L,%L)', :'ret_b', 'return_requested', 'return_sent', 'return_received'), 3, 'return steps in timeline');
+reset role;
+
+-- C: seller agrees to refund straight away
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-4333-8333-333333333333';
+select pg_temp.expect_fail(format('select seller_accept_refund(%L)', :'ret_c'), 'another seller refunds the order');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select seller_accept_refund(:'ret_c', 'Sorry, we sent the wrong model.');
+select pg_temp.expect_count(format('select * from orders where id=%L and escrow_status=%L', :'ret_c', 'refund_pending'), 1, 'seller refund-now');
+select pg_temp.expect_fail(format('select seller_accept_refund(%L)', :'ret_c'), 'refund the same order twice');
+reset role;
+
 select 'ALL RLS TESTS PASSED';

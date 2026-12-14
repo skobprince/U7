@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, ShieldIcon } from "@/components/icons";
 import { OrderCard } from "@/components/order-card";
+import { ReturnDetails } from "@/components/return-details";
 import { CourierDetails, OrderProgress, OrderTimeline } from "@/components/order-tracking";
 import { SetupRequired } from "@/components/setup-required";
 import { Container, Notice } from "@/components/ui";
@@ -11,12 +12,17 @@ import { getDeliveryCode, getOrder, getParcelPhotoUrl, listOrderEvents } from "@
 import { formatPhone, isOlderThan, telLink } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { CustomerOrderActions } from "../../order-actions";
+import { ReturnSentForm } from "./return-sent-form";
 
 export const metadata: Metadata = { title: "Track order", robots: { index: false } };
 
 const NOT_SENT_DAYS = 3;
 
-export default async function TrackOrderPage({ params }: PageProps<"/account/orders/[id]">) {
+const DONE: Record<string, string> = {
+  "return-sent": "Thanks. The seller has been told the item is on its way back. You are refunded when they confirm it.",
+};
+
+export default async function TrackOrderPage({ params, searchParams }: PageProps<"/account/orders/[id]">) {
   if (!isSupabaseConfigured()) return <SetupRequired feature="Order tracking" />;
   const { id } = await params;
   const viewer = await requireViewer(`/account/orders/${id}`);
@@ -26,11 +32,14 @@ export default async function TrackOrderPage({ params }: PageProps<"/account/ord
   // Sellers and admins have their own pages; this one is for the buyer.
   if (viewer.role !== "admin" && order.sellerId === viewer.seller?.id) notFound();
 
-  const [events, code, photoUrl] = await Promise.all([
+  const [events, code, photoUrl, returnPhotoUrl] = await Promise.all([
     listOrderEvents(order.id),
     getDeliveryCode(order.id),
     getParcelPhotoUrl(order.parcelPhoto),
+    getParcelPhotoUrl(order.returnPhoto),
   ]);
+  const query = await searchParams;
+  const done = typeof query.done === "string" ? DONE[query.done] : undefined;
   const pickup = order.deliveryPreference === "pickup";
   const notSentYet =
     order.escrowStatus === "held" &&
@@ -51,6 +60,8 @@ export default async function TrackOrderPage({ params }: PageProps<"/account/ord
           </Link>
         </p>
       </div>
+
+      {done ? <Notice tone="success">{done}</Notice> : null}
 
       {order.escrowStatus === "unpaid" || order.escrowStatus === "cancelled" ? (
         <Notice tone="warning">This order was not paid, so it is not being sent.</Notice>
@@ -79,6 +90,11 @@ export default async function TrackOrderPage({ params }: PageProps<"/account/ord
           </a>
           , or report a problem below. Your money is still held safely.
         </Notice>
+      ) : null}
+
+      <ReturnDetails order={order} photoUrl={returnPhotoUrl} viewer="buyer" />
+      {order.escrowStatus === "disputed" && order.returnStatus === "awaiting_shipment" ? (
+        <ReturnSentForm orderId={order.id} userId={viewer.userId} />
       ) : null}
 
       <CourierDetails order={order} photoUrl={photoUrl} />

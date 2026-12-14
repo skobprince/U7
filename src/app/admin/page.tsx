@@ -13,7 +13,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { SELLER_DOCUMENT_LABELS } from "@/lib/constants";
 import type { Seller, SellerDocument } from "@/lib/types";
 import { OrderCard } from "@/components/order-card";
-import { PAYOUT_STATUS_LABELS } from "@/lib/constants";
+import { ReturnDetails } from "@/components/return-details";
+import { PAYOUT_STATUS_LABELS, RETURN_OVERDUE_DAYS } from "@/lib/constants";
 import type { Order } from "@/lib/types";
 import { resolveOrderAction, retryMoneyAction, reviewSellerAction, setProductHiddenAction } from "./actions";
 
@@ -257,6 +258,18 @@ async function ListingsTab() {
   );
 }
 
+/** Why a return needs an admin decision, if it does. */
+function returnNeedsAdmin(order: Order): string | null {
+  if (order.returnStatus === "problem") return "The seller says the return did not arrive or is not as sent. Please decide.";
+  if (order.returnStatus === "shipped" && isOlderThan(order.returnShippedAt, RETURN_OVERDUE_DAYS)) {
+    return `The buyer sent the item back over ${RETURN_OVERDUE_DAYS} days ago and the seller has not confirmed it. Please check.`;
+  }
+  if (order.returnStatus === "awaiting_shipment" && isOlderThan(order.returnRequestedAt, RETURN_OVERDUE_DAYS)) {
+    return `The seller asked for the item back over ${RETURN_OVERDUE_DAYS} days ago and the buyer has not sent it.`;
+  }
+  return null;
+}
+
 async function PaymentsTab() {
   const orders = await listEscrowOrders();
   const disputed = orders.filter((o) => o.escrowStatus === "disputed");
@@ -278,7 +291,17 @@ async function PaymentsTab() {
       </p>
 
       <EscrowSection title="Problems reported by customers" empty="No open problem reports." orders={disputed}>
-        {(order) => <ResolveForm order={order} />}
+        {(order) => (
+          <div className="space-y-3">
+            <ReturnDetails order={order} viewer="admin" />
+            {returnNeedsAdmin(order) ? (
+              <p className="text-sm font-medium text-red-800">{returnNeedsAdmin(order)}</p>
+            ) : !order.returnStatus ? (
+              <p className="text-sm text-muted">Waiting for the seller to refund or ask for the item back.</p>
+            ) : null}
+            <ResolveForm order={order} />
+          </div>
+        )}
       </EscrowSection>
 
       <EscrowSection title="Paid but not sent after 3 days" empty="No late orders." orders={notSent}>

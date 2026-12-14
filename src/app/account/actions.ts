@@ -6,6 +6,7 @@ import { requireViewer } from "@/lib/auth";
 import { valuesFrom, type FormState } from "@/lib/form-state";
 import { createClient } from "@/lib/supabase/server";
 import { isPaymentsConfigured } from "@/lib/payments/config";
+import { notifySellerProblemReported, notifySellerReturnSent } from "@/lib/notifications";
 import { processPayout } from "@/lib/payments/escrow";
 import { UUID_PATTERN, isValidGhanaPhone, normalizePhone } from "@/lib/validation";
 
@@ -70,7 +71,41 @@ export async function reportProblemAction(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("customer_report_problem", { p_order_id: orderId, p_reason: reason });
   if (error) redirect("/account?error=order");
+  await notifySellerProblemReported(orderId);
 
   revalidatePath("/account");
   redirect("/account?done=reported");
+}
+
+// ---------------------------------------------------------------------------
+// Returns: the buyer records how they sent the item back.
+// ---------------------------------------------------------------------------
+export type ReturnFormState = { status: "idle" | "error"; message?: string };
+const RETURN_COURIERS = ["in_person", "own_rider", "yango", "bolt", "stc", "vip", "ghana_post", "other"];
+
+export async function buyerReturnSentAction(_prev: ReturnFormState, formData: FormData): Promise<ReturnFormState> {
+  const viewer = await requireViewer("/account");
+  const orderId = String(formData.get("orderId") ?? "");
+  const courier = String(formData.get("courier") ?? "");
+  const tracking = String(formData.get("tracking") ?? "").trim().slice(0, 60) || null;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  const photo = String(formData.get("photoPath") ?? "").trim() || null;
+  if (!UUID_PATTERN.test(orderId)) return { status: "error", message: "This order could not be found." };
+  if (!RETURN_COURIERS.includes(courier)) return { status: "error", message: "Choose how you sent the item back." };
+  if (photo && !photo.startsWith(`${viewer.userId}/`)) return { status: "error", message: "Please upload the photo again." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("buyer_mark_return_sent", {
+    p_order_id: orderId,
+    p_courier: courier,
+    p_tracking: tracking,
+    p_note: note,
+    p_photo_path: photo,
+  });
+  if (error) {
+    return { status: "error", message: error.code === "22023" ? error.message : "We could not save this. Please try again." };
+  }
+  await notifySellerReturnSent(orderId);
+  revalidatePath(`/account/orders/${orderId}`);
+  redirect(`/account/orders/${orderId}?done=return-sent`);
 }

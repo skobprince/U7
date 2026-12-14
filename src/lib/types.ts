@@ -40,7 +40,14 @@ export type OrderEventKind =
   | "code_wrong"
   | "code_locked"
   | "refund_completed"
-  | "refund_failed";
+  | "refund_failed"
+  | "seller_refund"
+  | "return_requested"
+  | "return_sent"
+  | "return_received"
+  | "return_problem";
+export type ReturnStatus = "awaiting_shipment" | "shipped" | "received" | "problem";
+export type ReturnCourier = "in_person" | "own_rider" | "yango" | "bolt" | "stc" | "vip" | "ghana_post" | "other";
 export type OrderEvent = { id: string; kind: OrderEventKind; note: string | null; createdAt: string };
 export type PayoutStatus = "not_due" | "pending" | "waiting_for_account" | "processing" | "paid" | "failed";
 export type OrderStatus = "new" | "confirmed" | "completed" | "cancelled";
@@ -145,6 +152,17 @@ export type Order = {
   refundStatus: "requested" | "processed" | "failed" | null;
   refundCompletedAt: string | null;
   refundReference: string | null;
+  /** Returns (item sent back before a refund) */
+  returnStatus: ReturnStatus | null;
+  returnAddress: string | null;
+  returnInstructions: string | null;
+  returnRequestedAt: string | null;
+  returnShippedAt: string | null;
+  returnReceivedAt: string | null;
+  returnCourier: ReturnCourier | null;
+  returnTracking: string | null;
+  returnNote: string | null;
+  returnPhoto: string | null;
   disputedAt: string | null;
   disputeReason: string | null;
   resolutionNote: string | null;

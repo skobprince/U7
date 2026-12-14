@@ -7,6 +7,7 @@ import type {
   PaymentMethod,
   Courier,
   OrderEventKind,
+  ReturnCourier,
   PayoutStatus,
   SellerDocumentType,
   StockStatus,
@@ -198,4 +199,23 @@ export const ORDER_EVENT_LABELS: Record<OrderEventKind, string> = {
   code_locked: "Delivery code locked",
   refund_completed: "Refund completed. The money is back with the buyer",
   refund_failed: "Refund failed at Paystack",
+  seller_refund: "The seller agreed to refund you",
+  return_requested: "The seller asked for the item back",
+  return_sent: "The buyer sent the item back",
+  return_received: "The seller received the returned item",
+  return_problem: "The seller reported a problem with the return",
 };
+
+export const RETURN_COURIER_LABELS: Record<ReturnCourier, string> = {
+  in_person: "Dropped off in person",
+  own_rider: "Rider (dispatch)",
+  yango: "Yango Delivery",
+  bolt: "Bolt Send",
+  stc: "STC bus parcel",
+  vip: "VIP bus parcel",
+  ghana_post: "Ghana Post",
+  other: "Other courier",
+};
+
+/** Days before a stuck return shows up for admins. */
+export const RETURN_OVERDUE_DAYS = 7;

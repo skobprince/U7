@@ -1,15 +1,20 @@
 import "server-only";
+import { RETURN_COURIER_LABELS } from "./constants";
 import { isEmailConfigured, sendEmail } from "./email/send";
 import {
   buyerOrderDeliveredEmail,
   buyerOrderSentEmail,
   buyerRefundCompletedEmail,
   buyerRefundStartedEmail,
+  buyerReturnRequestedEmail,
   sellerOrderPaidEmail,
+  sellerProblemReportedEmail,
+  sellerReturnSentEmail,
   type EmailItem,
 } from "./email/templates";
 import { AUTO_RELEASE_DAYS, supabaseSecretKey } from "./payments/config";
 import { createAdminClient } from "./supabase/admin";
+import type { ReturnCourier } from "./types";
 
 // Order emails. Each one is "best effort": if email is not set up or a send
 // fails, the order carries on and the person still sees everything in U7.
@@ -184,5 +189,92 @@ export async function notifyBuyerRefundCompleted(orderId: string) {
     });
   } catch (error) {
     console.error("notifyBuyerRefundCompleted failed", error);
+  }
+}
+
+async function loadForSeller(orderId: string) {
+  const { data } = await createAdminClient()
+    .from("orders")
+    .select(
+      "id, reference, customer_id, customer_name, dispute_reason, return_address, return_instructions, return_courier, return_tracking, seller:sellers(business_name, email, user_id)",
+    )
+    .eq("id", orderId)
+    .maybeSingle();
+  return data;
+}
+
+async function sellerEmail(seller: { email: string | null; user_id: string | null } | null) {
+  return seller?.email || (await loginEmail(seller?.user_id ?? null));
+}
+
+/** Tells the seller a buyer reported a problem (money is on hold). */
+export async function notifySellerProblemReported(orderId: string) {
+  if (!ready()) return;
+  try {
+    const o = await loadForSeller(orderId);
+    const seller = o?.seller as unknown as { business_name: string; email: string | null; user_id: string | null } | null;
+    const to = await sellerEmail(seller);
+    if (!o || !seller || !to) return;
+    await sendEmail({
+      to,
+      ...sellerProblemReportedEmail({
+        businessName: seller.business_name,
+        reference: o.reference,
+        customerName: o.customer_name,
+        reason: o.dispute_reason ?? "",
+        url: `${siteUrl()}/seller/orders/${o.id}`,
+      }),
+    });
+  } catch (error) {
+    console.error("notifySellerProblemReported failed", error);
+  }
+}
+
+/** Tells the buyer where to send the item back. */
+export async function notifyBuyerReturnRequested(orderId: string) {
+  if (!ready()) return;
+  try {
+    const o = await loadForSeller(orderId);
+    const seller = o?.seller as unknown as { business_name: string; email: string | null } | null;
+    const to = await loginEmail(o?.customer_id ?? null);
+    if (!o || !to || !o.return_address) return;
+    await sendEmail({
+      to,
+      ...buyerReturnRequestedEmail({
+        customerName: o.customer_name,
+        reference: o.reference,
+        sellerName: seller?.business_name ?? "The seller",
+        address: o.return_address,
+        instructions: o.return_instructions,
+        url: `${siteUrl()}/account/orders/${o.id}`,
+      }),
+      replyTo: seller?.email,
+    });
+  } catch (error) {
+    console.error("notifyBuyerReturnRequested failed", error);
+  }
+}
+
+/** Tells the seller the buyer has sent the item back. */
+export async function notifySellerReturnSent(orderId: string) {
+  if (!ready()) return;
+  try {
+    const o = await loadForSeller(orderId);
+    const seller = o?.seller as unknown as { business_name: string; email: string | null; user_id: string | null } | null;
+    const to = await sellerEmail(seller);
+    if (!o || !seller || !to) return;
+    await sendEmail({
+      to,
+      ...sellerReturnSentEmail({
+        businessName: seller.business_name,
+        reference: o.reference,
+        customerName: o.customer_name,
+        courier: o.return_courier ? RETURN_COURIER_LABELS[o.return_courier as ReturnCourier] : "Not given",
+        tracking: o.return_tracking,
+        url: `${siteUrl()}/seller/orders/${o.id}`,
+      }),
+    });
+  } catch (error) {
+    console.error("notifySellerReturnSent failed", error);
   }
 }
