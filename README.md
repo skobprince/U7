@@ -200,6 +200,28 @@ payouts and refunds.
 Holding customers' money for other businesses may need approval from the Bank of Ghana or a
 licensed partner. Get legal advice before taking live payments.
 
+## Order emails
+
+U7 emails:
+- the **seller** when an order is paid (items, sizes and colours, buyer's phone and area, what they will receive);
+- the **buyer** when the order is sent or ready for pickup (courier, waybill, where to collect, expected date);
+- the **buyer** when the seller marks it delivered with the delivery code (with the 3-day reminder to confirm or report a problem).
+
+Emails are sent once per event and never block an order: if email is not set up or a send fails, the order carries on.
+
+To turn them on, create a free [Brevo](https://www.brevo.com) account, verify a sender (your Gmail works), create an API key
+(**SMTP & API → API keys**), and add these Cloudflare **runtime secrets**:
+
+| Name | Value |
+| --- | --- |
+| `BREVO_API_KEY` | your Brevo API key |
+| `EMAIL_FROM` | `U7 <your-verified-sender@gmail.com>` |
+
+(Or use `RESEND_API_KEY` with Resend if you own a domain.) Emails also need `SUPABASE_SECRET_KEY` (see payments) to look up login emails.
+
+The same Brevo account can send Supabase's sign-up and password-reset emails, which removes Supabase's few-emails-per-hour limit:
+Supabase **Authentication → Emails → SMTP Settings**: host `smtp-relay.brevo.com`, port `587`, your Brevo SMTP login and SMTP key.
+
 ## Host on Cloudflare Workers
 
 U7 runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/) through the
@@ -320,5 +342,4 @@ scripts/                  Seed generator and DB test runner
 - Sample products have no photos and show a placeholder. Real sellers upload photos.
 - Product search matches name and description only. Results are capped at 60 (no pagination yet).
 - Support phone and email in `src/lib/constants.ts` are placeholders. Change them before launch.
-- No email or SMS alerts to sellers about new orders yet. Sellers see orders on their dashboard.
 - Password reset emails use Supabase's built-in email service, which sends only a few emails per hour. Set up custom SMTP before launch.

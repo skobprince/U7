@@ -1,0 +1,139 @@
+// Plain, mobile-friendly order emails (HTML + text). All customer- and
+// seller-entered text is escaped.
+import { COURIER_LABELS, STATION_COURIERS } from "../constants";
+import { formatCedis, formatPhone } from "../format";
+import type { Courier } from "../types";
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+function day(iso: string) {
+  return new Intl.DateTimeFormat("en-GH", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Accra" }).format(
+    new Date(`${iso}T12:00:00Z`),
+  );
+}
+
+export type EmailItem = { name: string; quantity: number; size: string | null; colour: string | null; lineTotal: number };
+
+function itemLine(i: EmailItem) {
+  const options = [i.size ? `Size ${i.size}` : null, i.colour].filter(Boolean).join(", ");
+  return `${i.quantity} × ${i.name}${options ? ` (${options})` : ""}: ${formatCedis(i.lineTotal)}`;
+}
+
+function layout(title: string, bodyHtml: string, button: { label: string; url: string }) {
+  return `<!doctype html><html><body style="margin:0;background:#f4f6f4;font-family:Arial,Helvetica,sans-serif;color:#17201b">
+<div style="max-width:560px;margin:0 auto;padding:24px 16px">
+<div style="font-size:22px;font-weight:800;color:#0b5a32;margin-bottom:16px"><span style="background:#fcd116;color:#17201b;border-radius:8px;padding:2px 8px">U7</span> U7</div>
+<div style="background:#fff;border-radius:16px;padding:24px;border:1px solid #e3e8e4">
+<h1 style="font-size:20px;margin:0 0 12px">${esc(title)}</h1>
+${bodyHtml}
+<p style="margin:24px 0 0"><a href="${esc(button.url)}" style="display:inline-block;background:#0b6b3a;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">${esc(button.label)}</a></p>
+</div>
+<p style="font-size:12px;color:#5b665f;margin-top:16px">Always pay inside U7. U7 staff will never ask for your MoMo PIN or ask you to send money.</p>
+</div></body></html>`;
+}
+
+const p = (html: string) => `<p style="margin:0 0 10px;line-height:1.5">${html}</p>`;
+const list = (items: EmailItem[]) =>
+  `<ul style="margin:0 0 12px;padding-left:18px;line-height:1.6">${items.map((i) => `<li>${esc(itemLine(i))}</li>`).join("")}</ul>`;
+
+export function sellerOrderPaidEmail(input: {
+  businessName: string;
+  reference: string;
+  customerName: string;
+  customerPhone: string;
+  delivery: "delivery" | "pickup";
+  location: string;
+  items: EmailItem[];
+  payoutAmount: number | null;
+  url: string;
+}) {
+  const subject = `New paid order ${input.reference} on U7`;
+  const how = input.delivery === "pickup" ? "Pickup" : "Delivery";
+  const html = layout(
+    "You have a new paid order",
+    p(`Hello ${esc(input.businessName)}, <strong>${esc(input.customerName)}</strong> has paid for order <strong>${esc(input.reference)}</strong>. U7 is holding the money until they receive it.`) +
+      list(input.items) +
+      p(`${how}: ${esc(input.location)}<br>Customer phone: ${esc(formatPhone(input.customerPhone))}`) +
+      (input.payoutAmount !== null ? p(`You will receive <strong>${esc(formatCedis(input.payoutAmount))}</strong> after the customer confirms.`) : "") +
+      p("Next: confirm the order, pack it, and add the delivery details in U7."),
+    { label: "Open the order", url: input.url },
+  );
+  const text = [
+    `New paid order ${input.reference}`,
+    `${input.customerName} has paid. U7 is holding the money until they receive it.`,
+    ...input.items.map(itemLine),
+    `${how}: ${input.location}`,
+    `Customer phone: ${formatPhone(input.customerPhone)}`,
+    input.payoutAmount !== null ? `You will receive ${formatCedis(input.payoutAmount)} after the customer confirms.` : "",
+    `Open the order: ${input.url}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}
+
+export function buyerOrderSentEmail(input: {
+  customerName: string;
+  reference: string;
+  sellerName: string;
+  courier: Courier | null;
+  courierName: string | null;
+  courierPhone: string | null;
+  trackingNumber: string | null;
+  pickupPoint: string | null;
+  expectedDelivery: string | null;
+  url: string;
+}) {
+  const pickup = input.courier === "pickup";
+  const station = input.courier !== null && STATION_COURIERS.includes(input.courier);
+  const subject = pickup ? `Your U7 order ${input.reference} is ready for pickup` : `Your U7 order ${input.reference} is on the way`;
+  const details: string[] = [];
+  if (input.courier && !pickup) details.push(`How: ${COURIER_LABELS[input.courier]}${input.courierName ? ` (${input.courierName})` : ""}`);
+  if (input.trackingNumber) details.push(`${station ? "Waybill" : "Tracking"} number: ${input.trackingNumber}`);
+  if (input.pickupPoint) details.push(`${pickup ? "Collect from" : "Collect at"}: ${input.pickupPoint}`);
+  if (input.expectedDelivery) details.push(`${pickup || station ? "Ready from" : "Expected"}: ${day(input.expectedDelivery)}`);
+  if (input.courierPhone) details.push(`Contact: ${formatPhone(input.courierPhone)}`);
+
+  const html = layout(
+    pickup ? "Your order is ready for pickup" : "Your order is on the way",
+    p(`Hello ${esc(input.customerName)}, ${esc(input.sellerName)} has ${pickup ? "made your order ready for pickup" : "sent your order"} <strong>${esc(input.reference)}</strong>.`) +
+      (details.length ? `<p style="margin:0 0 10px;line-height:1.6">${details.map(esc).join("<br>")}</p>` : "") +
+      p(`<strong>Your delivery code is in U7.</strong> Give it to the ${pickup ? "seller" : "rider"} only when you have the parcel and have checked it. If something is wrong, tap "Report a problem" instead.`),
+    { label: "Track your order", url: input.url },
+  );
+  const text = [
+    subject,
+    `${input.sellerName} has ${pickup ? "made your order ready for pickup" : "sent your order"}.`,
+    ...details,
+    `Your delivery code is in U7. Give it to the ${pickup ? "seller" : "rider"} only when you have the parcel and have checked it.`,
+    `Track your order: ${input.url}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export function buyerOrderDeliveredEmail(input: {
+  customerName: string;
+  reference: string;
+  sellerName: string;
+  pickup: boolean;
+  autoReleaseDays: number;
+  url: string;
+}) {
+  const subject = `Your U7 order ${input.reference} was ${input.pickup ? "collected" : "delivered"}`;
+  const html = layout(
+    input.pickup ? "Your order was collected" : "Your order was delivered",
+    p(`Hello ${esc(input.customerName)}, ${esc(input.sellerName)} has marked order <strong>${esc(input.reference)}</strong> as ${input.pickup ? "collected" : "delivered"} with your delivery code.`) +
+      p(`If everything is fine, tap <strong>"I received my order"</strong> in U7 to pay the seller.`) +
+      p(`If something is wrong, tap <strong>"Report a problem"</strong> within ${input.autoReleaseDays} days. After that, the money is paid to the seller automatically and U7 can no longer refund you.`),
+    { label: "Open your order", url: input.url },
+  );
+  const text = [
+    subject,
+    `${input.sellerName} has marked your order as ${input.pickup ? "collected" : "delivered"} with your delivery code.`,
+    `If everything is fine, tap "I received my order" in U7.`,
+    `If something is wrong, tap "Report a problem" within ${input.autoReleaseDays} days. After that the money is paid to the seller automatically.`,
+    `Open your order: ${input.url}`,
+  ].join("\n");
+  return { subject, html, text };
+}

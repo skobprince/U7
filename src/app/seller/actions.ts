@@ -12,6 +12,7 @@ import {
 } from "@/lib/constants";
 import { valuesFrom, type FormState } from "@/lib/form-state";
 import { toLocalPhone } from "@/lib/format";
+import { notifyBuyerOrderDelivered, notifyBuyerOrderSent } from "@/lib/notifications";
 import { isPaymentsConfigured } from "@/lib/payments/config";
 import { processRefund } from "@/lib/payments/escrow";
 import { createMobileMoneyRecipient, listMobileMoneyProviders } from "@/lib/payments/paystack";
@@ -344,6 +345,8 @@ export async function markSentAction(_prev: TrackingFormState, formData: FormDat
   if (photo && !photo.startsWith(`${viewer.userId}/`)) return { status: "error", message: "Please upload the photo again." };
 
   const supabase = await createClient();
+  // Was it already sent? Then this is a correction: no new email to the buyer.
+  const { data: before } = await supabase.from("orders").select("sent_at").eq("id", orderId).maybeSingle();
   const { error } = await supabase.rpc("seller_mark_sent", {
     p_order_id: orderId,
     p_courier: courier,
@@ -361,6 +364,7 @@ export async function markSentAction(_prev: TrackingFormState, formData: FormDat
       message: error.code === "22023" ? error.message : "We could not save the delivery details. Please try again.",
     };
   }
+  if (!before?.sent_at) await notifyBuyerOrderSent(orderId);
   revalidatePath("/seller");
   revalidatePath(`/seller/orders/${orderId}`);
   redirect(orderPage(orderId, "saved=sent"));
@@ -399,6 +403,7 @@ export async function markDeliveredAction(_prev: TrackingFormState, formData: Fo
       message: "Too many wrong codes. The buyer must now tap \u201cI received my order\u201d in U7, or contact U7 support.",
     };
   }
+  await notifyBuyerOrderDelivered(orderId);
   revalidatePath("/seller");
   revalidatePath(`/seller/orders/${orderId}`);
   redirect(orderPage(orderId, "saved=delivered"));

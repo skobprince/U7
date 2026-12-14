@@ -1,4 +1,5 @@
 import "server-only";
+import { notifySellersOrderPaid } from "../notifications";
 import { createAdminClient } from "../supabase/admin";
 import {
   PaystackError,
@@ -32,13 +33,16 @@ export async function confirmPayment(reference: string): Promise<PaymentCheck> {
   if (tx.currency !== "GHS") throw new Error(`Unexpected currency ${tx.currency} for ${reference}`);
 
   const admin = createAdminClient();
-  const { error } = await admin.rpc("mark_payment_paid", {
+  const { data: newlyPaid, error } = await admin.rpc("mark_payment_paid", {
     p_reference: tx.reference,
     p_amount: tx.amount,
     p_fee: tx.fees ?? 0,
     p_channel: tx.channel,
   });
   if (error) throw new Error(`mark_payment_paid failed for ${reference}: ${error.message}`);
+
+  // Email the sellers only the first time (Paystack can confirm more than once).
+  if (newlyPaid === true) await notifySellersOrderPaid(tx.reference);
 
   // A late payment for an order that was already cancelled is refunded.
   const { data: refunds } = await admin
