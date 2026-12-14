@@ -14,5 +14,9 @@ export async function GET(request: NextRequest) {
     if (!error) return NextResponse.redirect(new URL(next, origin));
   }
 
+  // An expired or reused link. Password reset links get their own message.
+  if (next === "/reset-password") {
+    return NextResponse.redirect(new URL("/forgot-password?error=expired", origin));
+  }
   return NextResponse.redirect(new URL("/sign-in?error=confirm", origin));
 }

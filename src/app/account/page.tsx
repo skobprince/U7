@@ -21,6 +21,7 @@ import { CustomerOrderActions } from "./order-actions";
 import { ProfileForm } from "./profile-form";
 
 const DONE: Record<string, string> = {
+  password: "Your new password is saved.",
   received: "Thank you! The seller is being paid.",
   reported:
     "Your problem report was sent. The money stays on hold while U7 reviews it.",
@@ -116,6 +117,11 @@ export default async function AccountPage({
             fullName={viewer.fullName}
             phone={viewer.phone ? formatPhone(viewer.phone) : ""}
           />
+          <p className="mt-4 border-t border-line pt-4 text-sm">
+            <Link href="/reset-password" className="font-semibold text-brand-700 underline">
+              Change password
+            </Link>
+          </p>
           {viewer.seller ? (
             <p className="mt-4 border-t border-line pt-4 text-sm">
               You also sell on U7.{" "}

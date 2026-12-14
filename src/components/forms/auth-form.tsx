@@ -58,6 +58,13 @@ export function AuthForm({ mode, next }: { mode: "sign-in" | "sign-up"; next: st
         hint={mode === "sign-up" ? "At least 8 characters." : undefined}
         error={errors.password}
       />
+      {mode === "sign-in" ? (
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/forgot-password" className="font-medium text-brand-700 underline">
+            Forgot password?
+          </Link>
+        </p>
+      ) : null}
       <SubmitButton className="w-full" pendingLabel={mode === "sign-in" ? "Signing in…" : "Creating account…"}>
         {mode === "sign-in" ? "Sign in" : "Create account"}
       </SubmitButton>

@@ -26,7 +26,7 @@ the order, or 3 days after delivery if no problem is reported.
 - Help page: ordering, payment, delivery, returns, safety, verification and contact
 
 **Sellers**
-- Sign up and sign in (email and password)
+- Sign up and sign in (email and password), "Forgot password?" reset by email, and "Change password" on the account page
 - Seller profile: business name, description, phone, WhatsApp, email, region, town and area, and VAT registration (VAT number)
 - Add, edit and remove listings: name, description, price in GH₵, category, sizes and colours (with quick-fill presets), up to 5 photos, stock status, delivery and pickup details
 - Upload business documents (registration certificate, TIN, owner's ID; PDF or photo, private)
@@ -321,3 +321,4 @@ scripts/                  Seed generator and DB test runner
 - Product search matches name and description only. Results are capped at 60 (no pagination yet).
 - Support phone and email in `src/lib/constants.ts` are placeholders. Change them before launch.
 - No email or SMS alerts to sellers about new orders yet. Sellers see orders on their dashboard.
+- Password reset emails use Supabase's built-in email service, which sends only a few emails per hour. Set up custom SMTP before launch.
