@@ -3,6 +3,7 @@ import { signOutAction } from "@/app/actions/auth";
 import { getViewer } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/constants";
 import { CartLink } from "./cart/cart-link";
+import { DismissableMenu } from "./dismissable-menu";
 import { UserIcon } from "./icons";
 import { Logo } from "./logo";
 import { SearchForm } from "./search-form";
@@ -35,7 +36,7 @@ export async function SiteHeader() {
           </Link>
 
           {viewer ? (
-            <details className="relative">
+            <DismissableMenu className="relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm font-medium hover:bg-white/10 [&::-webkit-details-marker]:hidden">
                 <UserIcon className="text-xl" />
                 <span className="hidden max-w-32 truncate sm:inline">
@@ -62,7 +63,7 @@ export async function SiteHeader() {
                   </button>
                 </form>
               </div>
-            </details>
+            </DismissableMenu>
           ) : (
             <Link
               href="/sign-in"
